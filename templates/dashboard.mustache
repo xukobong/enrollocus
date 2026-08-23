@@ -1,0 +1,86 @@
+{{!
+    Enrollocus dashboard page body.
+
+    Summary cards are server-rendered from stats_daily; the drill-down tables
+    below are empty shells that amd/src/dashboard.js fills via the webservices.
+    Layout uses Moodle's Bootstrap-based theme utility classes throughout;
+    custom CSS is limited to what Bootstrap does not cover (styles.css).
+
+    TODO Phase 2: charts, CSV export, email digests, cohort-scoped views,
+                  learner own-progress view, multi-tenancy.
+}}
+<div class="enrollocus-dashboard">
+
+    <div class="row">
+        {{#summary}}
+        <div class="col-6 col-lg">
+            <div class="card mb-3">
+                <div class="card-body text-center">
+                    <div class="enrollocus-card-value {{extraclass}}" id="enrollocus-card-{{key}}">{{value}}</div>
+                    <div class="text-muted small text-uppercase">{{label}}</div>
+                </div>
+            </div>
+        </div>
+        {{/summary}}
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <span id="enrollocus-lastupdated" class="text-muted small">{{#str}} loading, core {{/str}}</span>
+    </div>
+
+    {{#hascourse}}
+    <div class="mb-3">
+        <input type="search" class="form-control" id="enrollocus-filter"
+               placeholder="{{filterplaceholder}}" aria-label="{{filterplaceholder}}">
+    </div>
+
+    <div class="row">
+        <div class="col-lg-6 mb-3">
+            <div class="card">
+                <div class="card-header">{{#str}} table_enrolments, local_enrollocus {{/str}}</div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-sm mb-0">
+                        <thead>
+                        <tr>
+                            <th>{{#str}} col_user, local_enrollocus {{/str}}</th>
+                            <th>{{#str}} col_enrolmethod, local_enrollocus {{/str}}</th>
+                            <th>{{#str}} col_enrolledon, local_enrollocus {{/str}}</th>
+                            <th>{{#str}} col_status, local_enrollocus {{/str}}</th>
+                        </tr>
+                        </thead>
+                        <tbody id="enrollocus-enroltbody"></tbody>
+                    </table>
+                </div>
+                <div class="card-footer text-muted small" id="enrollocus-enrolmeta"></div>
+            </div>
+        </div>
+
+        <div class="col-lg-6 mb-3">
+            <div class="card">
+                <div class="card-header">{{#str}} table_completions, local_enrollocus {{/str}}</div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-sm mb-0">
+                        <thead>
+                        <tr>
+                            <th>{{#str}} col_user, local_enrollocus {{/str}}</th>
+                            <th>{{#str}} col_percent, local_enrollocus {{/str}}</th>
+                            <th>{{#str}} col_completedon, local_enrollocus {{/str}}</th>
+                            <th>{{#str}} col_activities, local_enrollocus {{/str}}</th>
+                        </tr>
+                        </thead>
+                        <tbody id="enrollocus-comptbody"></tbody>
+                    </table>
+                </div>
+                <div class="card-footer text-muted small" id="enrollocus-compmeta"></div>
+            </div>
+        </div>
+    </div>
+    {{/hascourse}}
+
+    {{^hascourse}}
+    <div class="alert alert-info" role="alert">
+        {{#str}} no_course_selected, local_enrollocus {{/str}}
+    </div>
+    {{/hascourse}}
+
+</div>

@@ -1,0 +1,56 @@
+<?php
+defined('MOODLE_INTERNAL') || die();
+
+$capabilities = [
+
+    // Full site-wide dashboard, all courses, all cohorts.
+    'local/enrollocus:viewsitewide' => [
+        'riskbitmask'   => RISK_PERSONAL,
+        'captype'       => 'read',
+        'contextlevel'  => CONTEXT_SYSTEM,
+        'archetypes'    => [
+            'manager' => CAP_ALLOW,
+        ],
+    ],
+
+    // Dashboard scoped to a single course (teachers).
+    'local/enrollocus:viewcourse' => [
+        'riskbitmask'   => RISK_PERSONAL,
+        'captype'       => 'read',
+        'contextlevel'  => CONTEXT_COURSE,
+        'archetypes'    => [
+            'editingteacher' => CAP_ALLOW,
+            'teacher'        => CAP_ALLOW,
+            'manager'        => CAP_ALLOW,
+        ],
+    ],
+
+    // Dashboard scoped to a cohort/company (stakeholders who don't teach).
+    'local/enrollocus:viewcohort' => [
+        'riskbitmask'   => RISK_PERSONAL,
+        'captype'       => 'read',
+        'contextlevel'  => CONTEXT_SYSTEM,
+        'archetypes'    => [],
+    ],
+
+    // A learner viewing only their own progress.
+    'local/enrollocus:viewown' => [
+        'riskbitmask'   => RISK_PERSONAL,
+        'captype'       => 'read',
+        'contextlevel'  => CONTEXT_COURSE,
+        'archetypes'    => [
+            'student' => CAP_ALLOW,
+        ],
+    ],
+
+    // Export CSV/report data.
+    'local/enrollocus:export' => [
+        'riskbitmask'   => RISK_PERSONAL,
+        'captype'       => 'read',
+        'contextlevel'  => CONTEXT_COURSE,
+        'archetypes'    => [
+            'editingteacher' => CAP_ALLOW,
+            'manager'        => CAP_ALLOW,
+        ],
+    ],
+];

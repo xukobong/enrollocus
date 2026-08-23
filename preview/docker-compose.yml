@@ -1,0 +1,58 @@
+# Enrollocus preview stack.
+#
+# Three services:
+#   db   - MariaDB (Moodle's DB)
+#   web  - PHP 8.2 + Apache with all Moodle extensions, Moodle source bind-mounted
+#   node - one-shot container that runs the Moodle JS build (grunt amd) so the
+#          plugin's AMD module is compiled before you open the dashboard.
+#
+# Usage: docker compose up -d db web   (the setup.ps1 script does everything)
+
+name: lms-preview
+
+services:
+
+  db:
+    image: mariadb:10.11
+    environment:
+      MARIADB_DATABASE: moodle
+      MARIADB_USER: moodle
+      MARIADB_PASSWORD: moodle
+      MARIADB_ROOT_PASSWORD: moodle
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    image: moodlehq/moodle-php-apache:8.2
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Keep installs/upgrades comfortable on a small laptop.
+      PHP_INI-memory_limit: 1024M
+      PHP_INI-max_execution_time: 600
+    ports:
+      - "8000:80"
+    volumes:
+      - ${MOODLE_SRC}:/var/www/html
+      - moodledata:/var/www/moodledata
+
+  node:
+    image: node:20
+    working_dir: /var/www/html
+    volumes:
+      - ${MOODLE_SRC}:/var/www/html
+      # node_modules lives in a named volume (native Linux fs) - npm ci on a
+      # Windows bind mount is painfully slow.
+      - nodemodules:/var/www/html/node_modules
+    command: sh -c "npm ci --no-audit --no-fund && npx grunt amd"
+
+volumes:
+  dbdata:
+  moodledata:
+  nodemodules:

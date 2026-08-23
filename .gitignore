@@ -1,0 +1,20 @@
+# Moodle plugin build artifacts
+amd/build/
+*.min.js
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+*.code-workspace
+
+# Preview environment (generated, not part of the plugin)
+preview/.env
+preview/moodle-preview/
+
+# Logs / temp
+*.log
+npm-debug.log*
