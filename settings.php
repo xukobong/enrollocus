@@ -19,16 +19,24 @@ if ($hassiteconfig) {
 
     $settings->add(new admin_setting_configtext(
         'local_enrollocus/pollinterval',
-        'Dashboard poll interval (seconds)',
-        'How often the live dashboard refetches data from the server.',
+        get_string('settings_pollinterval', 'local_enrollocus'),
+        get_string('settings_pollinterval_desc', 'local_enrollocus'),
         30,
         PARAM_INT
     ));
 
     $settings->add(new admin_setting_configtext(
         'local_enrollocus/atriskdays',
-        'At-risk threshold (days)',
-        'Enrolled, incomplete learners with no activity for this many days are flagged at-risk.',
+        get_string('settings_atriskdays', 'local_enrollocus'),
+        get_string('settings_atriskdays_desc', 'local_enrollocus'),
+        14,
+        PARAM_INT
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'local_enrollocus/trenddays',
+        get_string('settings_trenddays', 'local_enrollocus'),
+        get_string('settings_trenddays_desc', 'local_enrollocus'),
         14,
         PARAM_INT
     ));

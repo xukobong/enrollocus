@@ -11,9 +11,9 @@ defined('MOODLE_INTERNAL') || die();
  * Renders the Enrollocus dashboard.
  *
  * Summary cards are painted server-side straight from the precomputed
- * stats_daily table (cheap, already aggregated — no webservice round-trip
- * for the initial paint). The drill-down tables below them are empty shells
- * that the AMD module fills via the webservices.
+ * stats_daily table (cheap, already aggregated - no webservice round-trip for
+ * the initial paint). The course selector, charts, course overview table and
+ * drill-down tables below are wired up by the AMD module.
  */
 class renderer extends \plugin_renderer_base {
 
@@ -21,15 +21,64 @@ class renderer extends \plugin_renderer_base {
      * Renders the dashboard body.
      *
      * @param int $courseid Course id, or 0 for the site-wide view.
+     * @param \stdClass|null $course The course being viewed, if any.
      * @return string Rendered HTML.
      */
-    public function render_dashboard(int $courseid = 0): string {
+    public function render_dashboard(int $courseid = 0, ?\stdClass $course = null): string {
+        $hascourse = $courseid > 0;
+
+        $atriskdays = (int) get_config('local_enrollocus', 'atriskdays');
+        if ($atriskdays <= 0) {
+            $atriskdays = 14;
+        }
+
+        $exportavailable = false;
+        if ($hascourse) {
+            $context = \context_course::instance($courseid);
+            $exportavailable = has_capability('local/enrollocus:export', $context);
+        } else {
+            $context = \context_system::instance();
+            $exportavailable = has_capability('local/enrollocus:export', $context);
+        }
+
+        // Server-rendered course selector options (capped to stay light).
+        $selected = $courseid;
+        $visiblecourses = \local_enrollocus\helper::get_visible_courses(!$hascourse);
+        $courseselect = [];
+        foreach ($visiblecourses as $vc) {
+            $courseselect[] = [
+                'id'       => (int) $vc->id,
+                'fullname' => $vc->fullname,
+                'shortname' => $vc->shortname,
+                'selected' => (int) $vc->id === $selected,
+            ];
+        }
+
         return $this->render_from_template('local_enrollocus/dashboard', [
             'courseid'          => $courseid,
-            'hascourse'         => $courseid > 0,
+            'hascourse'         => $hascourse,
+            'coursename'        => $course ? $course->fullname : '',
+            'canviewsitewide'   => has_capability('local/enrollocus:viewsitewide', \context_system::instance()),
+            'sesskey'           => sesskey(),
+            'atriskdays'        => $atriskdays,
+            'trenddays'         => $this->get_trenddays(),
+            'exportavailable'   => $exportavailable,
             'summary'           => $this->get_summary($courseid),
             'filterplaceholder' => get_string('filter_placeholder', 'local_enrollocus'),
+            'availablecourses'  => $courseselect,
+            'charttrendlabel'   => get_string('chart_trend', 'local_enrollocus'),
+            'chartstatuslabel'  => get_string($hascourse ? 'chart_status' : 'chart_coursehealth', 'local_enrollocus'),
         ]);
+    }
+
+    /**
+     * Trend window in days, clamped to what the chart webservice accepts.
+     *
+     * @return int
+     */
+    private function get_trenddays(): int {
+        $trenddays = (int) get_config('local_enrollocus', 'trenddays');
+        return max(7, min($trenddays > 0 ? $trenddays : 14, 90));
     }
 
     /**
@@ -62,12 +111,12 @@ class renderer extends \plugin_renderer_base {
         ];
 
         foreach ($rows as $row) {
-            $totals['enrolled']  += $row->enrolledcount;
-            $totals['completed'] += $row->completedcount;
-            $totals['active']    += $row->activelearners;
-            $totals['atrisk']    += $row->atriskcount;
-            $totals['avgsum']    += $row->avgcompletionpct * $row->enrolledcount;
-            $totals['avgweight'] += $row->enrolledcount;
+            $totals['enrolled']  += (int) $row->enrolledcount;
+            $totals['completed'] += (int) $row->completedcount;
+            $totals['active']    += (int) $row->activelearners;
+            $totals['atrisk']    += (int) $row->atriskcount;
+            $totals['avgsum']    += (float) $row->avgcompletionpct * (int) $row->enrolledcount;
+            $totals['avgweight'] += (int) $row->enrolledcount;
         }
 
         $avg = $totals['avgweight'] > 0 ? $totals['avgsum'] / $totals['avgweight'] : 0.0;

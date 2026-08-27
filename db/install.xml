@@ -30,6 +30,7 @@
         <FIELD NAME="percentcomplete" TYPE="number" LENGTH="5" DECIMALS="2" NOTNULL="true" DEFAULT="0"/>
         <FIELD NAME="activitiestotal" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
         <FIELD NAME="activitiesdone" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="riskscore" TYPE="number" LENGTH="5" DECIMALS="2" NOTNULL="true" DEFAULT="0" COMMENT="0-100 risk score computed by the scheduled task"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true"/>
       </FIELDS>
       <KEYS>
@@ -57,6 +58,7 @@
       <INDEXES>
         <INDEX NAME="user_course_cm_date" UNIQUE="true" FIELDS="userid, courseid, cmid, actiondate"/>
         <INDEX NAME="courseid_actiondate" UNIQUE="false" FIELDS="courseid, actiondate"/>
+        <INDEX NAME="courseid_lastaccess" UNIQUE="false" FIELDS="courseid, lastaccess"/>
       </INDEXES>
     </TABLE>
 
@@ -70,12 +72,15 @@
         <FIELD NAME="activelearners" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
         <FIELD NAME="avgcompletionpct" TYPE="number" LENGTH="5" DECIMALS="2" NOTNULL="true" DEFAULT="0"/>
         <FIELD NAME="atriskcount" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="newenrolments" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="new enrolments added that day (delta)"/>
+        <FIELD NAME="completiontracking" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="1 if the course has activity completion tracking enabled"/>
+        <FIELD NAME="avgriskscore" TYPE="number" LENGTH="5" DECIMALS="2" NOTNULL="true" DEFAULT="0" COMMENT="average of enrolled learners' 0-100 risk scores"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
       </KEYS>
       <INDEXES>
-        <INDEX NAME="courseid_statdate" UNIQUE="true" FIELDS="courseid, statdate"/>
+        <INDEX NAME="courseid_statdate" UNIQUE="false" FIELDS="courseid, statdate"/>
       </INDEXES>
     </TABLE>
 

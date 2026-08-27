@@ -1,7 +1,7 @@
 /* Enrollocus - dashboard styles.
    The page uses Moodle's Bootstrap-based theme for layout and utility classes;
-   this file only covers what Bootstrap does not provide: the oversized card
-   values and the at-risk row tint. Auto-loaded by Moodle for the plugin. */
+   this file only covers what Bootstrap does not provide: oversized card values,
+   the at-risk row tint, sortable course table, risk badges and chart boxes. */
 
 .enrollocus-card-value {
     font-size: 1.75rem;
@@ -15,4 +15,93 @@ tr.enrollocus-atrisk td {
 
 tr.enrollocus-atrisk:hover td {
     background-color: rgba(220, 53, 69, 0.16);
+}
+
+/* Course selector and toolbar. */
+.enrollocus-courseselect {
+    max-width: 32rem;
+}
+
+/* Sortable course table headers. */
+.enrollocus-sortable {
+    cursor: pointer;
+    white-space: nowrap;
+    user-select: none;
+}
+
+.enrollocus-sortable:hover,
+.enrollocus-sorted {
+    color: #0f6cbf;
+}
+
+.enrollocus-sort-asc::after {
+    content: ' \25B2';
+    font-size: 0.6rem;
+    vertical-align: middle;
+}
+
+.enrollocus-sort-desc::after {
+    content: ' \25BC';
+    font-size: 0.6rem;
+    vertical-align: middle;
+}
+
+/* Course overview rows are links. */
+tr.enrollocus-courserow {
+    cursor: pointer;
+}
+
+tr.enrollocus-courserow:hover td {
+    background-color: rgba(15, 108, 191, 0.07);
+}
+
+/* Risk score badges (0-100). */
+.enrollocus-risk {
+    display: inline-block;
+    min-width: 2rem;
+    padding: 0.1rem 0.35rem;
+    border-radius: 0.35rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-align: center;
+    color: #fff;
+}
+
+.enrollocus-risk--low {
+    background-color: #28a745;
+}
+
+.enrollocus-risk--medium {
+    background-color: #ffc107;
+    color: #212529;
+}
+
+.enrollocus-risk--high {
+    background-color: #dc3545;
+}
+
+/* Completed checkmark in the completions table. */
+.enrollocus-check {
+    color: #28a745;
+    font-weight: 700;
+}
+
+/* Chart canvases need an explicit-height parent to resize responsively. */
+.enrollocus-chart-wrap {
+    position: relative;
+    height: 260px;
+}
+
+.enrollocus-chart-wrap canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100% !important;
+    height: 100% !important;
+}
+
+.enrollocus-chart-fallback {
+    padding: 2rem 1rem;
+    border: 1px dashed #ced4da;
+    border-radius: 0.35rem;
 }

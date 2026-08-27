@@ -14,6 +14,9 @@ class observer {
         global $DB;
 
         $data = $event->get_record_snapshot('user_enrolments', $event->objectid);
+        if (!$data) {
+            return; // Parallel event stream; nothing to snapshot.
+        }
         $enrol = $DB->get_record('enrol', ['id' => $data->enrolid]);
 
         $record = new \stdClass();
@@ -66,6 +69,7 @@ class observer {
         $record = self::get_or_create_completion($event->relateduserid, $event->courseid);
         $record->timecompleted   = time();
         $record->percentcomplete = 100.00;
+        $record->riskscore       = 0.00;
         $record->timemodified    = time();
         $DB->update_record('local_enrollocus_completion', $record);
     }
@@ -102,6 +106,10 @@ class observer {
 
     public static function module_viewed(\core\event\course_module_viewed $event): void {
         global $DB;
+
+        if (!$event->userid) {
+            return; // Guest/anonymous views are noise, not telemetry.
+        }
 
         $today = strtotime('today midnight');
 
