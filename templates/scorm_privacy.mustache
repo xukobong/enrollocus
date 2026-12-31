@@ -1,0 +1,39 @@
+{{!
+    @template local_enrollocus/scorm_privacy
+
+    Find, download or delete everything held about one SCORM learner.
+}}
+<div class="local-enrollocus-scorm">
+    <p><a href="{{libraryurl}}">{{#str}}scorm_library, local_enrollocus{{/str}}</a></p>
+    <p>{{#str}}scorm_privacy_intro, local_enrollocus{{/str}}</p>
+    <form method="post" action="{{actionurl}}" class="mb-4">
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <label for="scorm-privacy-email">{{#str}}scorm_join_email, local_enrollocus{{/str}}</label>
+        <input class="form-control mb-2" style="max-width: 24rem" id="scorm-privacy-email" name="email" type="email" value="{{email}}" required>
+        <button class="btn btn-primary">{{#str}}scorm_privacy_find, local_enrollocus{{/str}}</button>
+    </form>
+    {{#searched}}
+    {{^found}}<p>{{#str}}scorm_privacy_none, local_enrollocus{{/str}}</p>{{/found}}
+    {{#found}}
+    <table class="table">
+        <thead>
+            <tr>
+                <th scope="col">{{#str}}scorm_package, local_enrollocus{{/str}}</th>
+                <th scope="col">{{#str}}col_user, local_enrollocus{{/str}}</th>
+                <th scope="col">{{#str}}col_status, local_enrollocus{{/str}}</th>
+                <th scope="col">{{#str}}scorm_enrolledon, local_enrollocus{{/str}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#courses}}<tr><td>{{course}}</td><td>{{name}}</td><td>{{status}}</td><td>{{enrolled}}</td></tr>{{/courses}}
+        </tbody>
+    </table>
+    <form method="post" action="{{actionurl}}">
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <input type="hidden" name="email" value="{{email}}">
+        <button class="btn btn-secondary" name="action" value="download">{{#str}}scorm_privacy_download, local_enrollocus{{/str}}</button>
+        <button class="btn btn-danger" name="action" value="delete">{{#str}}scorm_privacy_delete, local_enrollocus{{/str}}</button>
+    </form>
+    {{/found}}
+    {{/searched}}
+</div>

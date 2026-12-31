@@ -668,9 +668,10 @@ One row per course per day, written by the recompute task.
   no config beyond the three settings).
 - **Privacy (GDPR)** — the plugin stores derived, id-keyed data (user ids +
   counts + timestamps), never free-text or content. All capabilities are
-  `RISK_PERSONAL`. A future release should register a privacy provider with
-  export/delete callbacks; until then privacy officers should note the four
-  tables hold user ids.
+  `RISK_PERSONAL`. `classes/privacy/provider.php` plugs all of it, SCORM
+  included, into Moodle's own data export and deletion
+  (see [SCORM data requests](#data-requests-from-learners)). Snapshots of
+  someone who is still enrolled come back as the dashboard keeps counting.
 - **Cron requirement** — the 15-minute task needs working cron/Adhoc
   processing. The dashboard itself works without it (live counters move via
   observers), but charts, history and risk scores stay empty.
@@ -825,7 +826,6 @@ enrollocus/
   `get_course_detail`).
 - Email digests for at-risk learners (a new scheduled task reusing
   `helper::risk_score`).
-- Privacy provider (`classes/privacy/provider.php`) for GDPR tooling.
 - Alternative risk weights as admin settings (formula already centralised).
 
 ## 17. Troubleshooting
@@ -851,7 +851,7 @@ enrollocus/
 | 0.1.0 | 2026082300 | Initial dashboard: enrolment + completion snapshots, summary cards, per-course drill-down, first chart. |
 | 0.2.0 | 2026082300 | Activity rollups, daily stats task, exports, course selector. |
 | 0.3.0 | 2026082700 | Risk scores (0–100) per learner + averages, new-enrolments delta, completion-tracking flag, site-wide course table with sorting, chart layer rebuilt on Moodle core chart API, upgrade path from 0.2.x. |
-| 0.4.0 | 2026123105 | SCORM library: upload packages, enrol learners by personal link, track results. Fixed all exports, which failed on a missing class. |
+| 0.4.0 | 2026123106 | SCORM library: upload packages, enrol learners by personal link, track results. Fixed all exports, which failed on a missing class. |
 
 ---
 
@@ -895,11 +895,26 @@ How the totals are counted:
 **Preview** opens the course without saving anything. **Turn off link** blocks a
 learner at once and keeps their results; **Remove** deletes both.
 
+### Data requests from learners
+SCORM learners have no Moodle account, so they cannot use Moodle's data
+requests. **SCORM library > Learner data requests** finds everyone enrolled with
+an email address and downloads (JSON) or deletes it across all courses. Check
+that the request really comes from that address before sending anything.
+
+- If a confirmed Moodle account has the same email address, Moodle's own export
+  and deletion include the SCORM records too.
+- Personal links are never part of an export: they give access to the course.
+- Deleting a Moodle account by hand does not delete SCORM records; a Moodle
+  deletion *request*, or the page above, does.
+- Files already downloaded, emails already sent, database backups, and anything
+  a course sends to its own servers are outside the plugin's reach.
+
 ### How it works
 | Piece | Role |
 |---|---|
 | `scorm/index.php`, `upload.php`, `view.php` | Manager pages, need `managescorm` |
 | `scorm/export.php` | Result downloads, need `managescorm` |
+| `scorm/privacy.php` | Data requests from learners, needs `managescorm` |
 | `scorm/join.php` | Public form behind the open share link |
 | `scorm/play.php` | Player: `?t=TOKEN` for learners, `?id=N` for preview |
 | `scorm/track.php` | Receives progress; the token is the credential |
@@ -920,6 +935,5 @@ course does not reopen it. A course is finished when every item is.
   that learner.
 - Every `managescorm` holder sees every package and learner.
 - SCORM 2004 sequencing rules are not applied; items open in any order.
-- Learner names and emails are not yet covered by a Moodle privacy provider.
 
 *Documentation for Enrollocus 0.4.0.*

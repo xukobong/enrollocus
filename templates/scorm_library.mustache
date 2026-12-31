@@ -4,7 +4,8 @@
     Every SCORM package with its learner counts.
 }}
 <div class="local-enrollocus-scorm">
-    <p><a class="btn btn-primary" href="{{uploadurl}}">{{#str}}scorm_upload, local_enrollocus{{/str}}</a></p>
+    <p><a class="btn btn-primary" href="{{uploadurl}}">{{#str}}scorm_upload, local_enrollocus{{/str}}</a>
+        <a class="btn btn-link" href="{{privacyurl}}">{{#str}}scorm_privacy, local_enrollocus{{/str}}</a></p>
     {{^haspackages}}<p>{{#str}}scorm_empty, local_enrollocus{{/str}}</p>{{/haspackages}}
     {{#haspackages}}
     <div class="table-responsive">
