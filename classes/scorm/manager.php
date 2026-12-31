@@ -15,6 +15,9 @@ defined('MOODLE_INTERNAL') || die();
  */
 class manager {
 
+    /** How long an unconfirmed learner keeps a limited place, in seconds. */
+    private const HOLD_TIME = 86400;
+
     /** File area holding the unzipped packages; itemid is the package id. */
     const FILEAREA = 'scormcontent';
 
@@ -158,11 +161,20 @@ class manager {
 
         $added = 0;
         foreach ($learners as $learner) {
-            if ($DB->record_exists('local_enrollocus_scorm_user',
-                    ['packageid' => $packageid, 'email' => $learner['email']])) {
+            $existing = $DB->get_record('local_enrollocus_scorm_user',
+                ['packageid' => $packageid, 'email' => $learner['email']]);
+            if ($existing && !$existing->heldtill) {
                 continue;
             }
-            $id = self::add_learner($packageid, $learner['name'], $learner['email'], false);
+            if ($existing) {
+                // Signed up by the open link but never confirmed: the manager vouches for them.
+                $id = $existing->id;
+                $DB->update_record('local_enrollocus_scorm_user', (object) [
+                    'id' => $id, 'name' => $learner['name'], 'selfenrolled' => 0, 'heldtill' => 0,
+                ]);
+            } else {
+                $id = self::add_learner($packageid, $learner['name'], $learner['email'], false);
+            }
             if ($sendemail) {
                 self::queue_invite($id);
             }
@@ -176,9 +188,11 @@ class manager {
      * @param string $name
      * @param string $email Lower case.
      * @param bool $selfenrolled Joined by the open link.
+     * @param int $heldtill Until when to keep the place of an unconfirmed address, 0 if there is nothing to confirm.
      * @return int Learner id.
      */
-    private static function add_learner(int $packageid, string $name, string $email, bool $selfenrolled): int {
+    private static function add_learner(int $packageid, string $name, string $email, bool $selfenrolled,
+            int $heldtill = 0): int {
         global $DB;
         return $DB->insert_record('local_enrollocus_scorm_user', (object) [
             'packageid'    => $packageid,
@@ -187,6 +201,7 @@ class manager {
             'token'        => bin2hex(random_bytes(20)),
             'active'       => 1,
             'selfenrolled' => $selfenrolled ? 1 : 0,
+            'heldtill'     => $heldtill,
             'status'       => 'notstarted',
             'totaltime'    => 0,
             'timecreated'  => time(),
@@ -242,11 +257,53 @@ class manager {
         if ($package->openexpiry && $package->openexpiry < time()) {
             return 'expired';
         }
-        if ($package->openlimit && $DB->count_records('local_enrollocus_scorm_user',
-                ['packageid' => $package->id, 'selfenrolled' => 1]) >= $package->openlimit) {
-            return 'full';
+        return self::is_full($package) ? 'full' : null;
+    }
+
+    /**
+     * Whether the open link's places are taken. Unconfirmed learners whose
+     * place is no longer held do not count.
+     *
+     * @param \stdClass $package
+     * @return bool
+     */
+    private static function is_full(\stdClass $package): bool {
+        global $DB;
+        return $package->openlimit && $DB->count_records_select('local_enrollocus_scorm_user',
+            'packageid = ? AND selfenrolled = 1 AND (heldtill = 0 OR heldtill >= ?)',
+            [$package->id, time()]) >= $package->openlimit;
+    }
+
+    /**
+     * Someone opened a personal link: that confirms the email address it was
+     * sent to, and makes a held place theirs for good.
+     *
+     * @param string $token
+     * @return bool False if the place was no longer held and the rest are taken.
+     */
+    public static function confirm_place(string $token): bool {
+        global $DB;
+
+        $find = ['token' => $token, 'active' => 1];
+        $learner = $token !== '' ? $DB->get_record('local_enrollocus_scorm_user', $find) : null;
+        if (!$learner || !$learner->heldtill) {
+            return true;
         }
-        return null;
+        $package = $DB->get_record('local_enrollocus_scorm', ['id' => $learner->packageid], '*', MUST_EXIST);
+        $lock = \core\lock\lock_config::get_lock_factory('local_enrollocus_scorm')->get_lock('join' . $package->id, 10);
+        if (!$lock) {
+            throw new \moodle_exception('locktimeout');
+        }
+        try {
+            if ($learner->heldtill < time() && self::is_full($package)) {
+                // Unless they were confirmed while this waited for the lock.
+                return !$DB->get_field('local_enrollocus_scorm_user', 'heldtill', ['id' => $learner->id]);
+            }
+            $DB->set_field('local_enrollocus_scorm_user', 'heldtill', 0, ['id' => $learner->id]);
+            return true;
+        } finally {
+            $lock->release();
+        }
     }
 
     /**
@@ -292,7 +349,8 @@ class manager {
             if ($closed !== null) {
                 return [$closed, null];
             }
-            $id = self::add_learner($package->id, $name, $email, true);
+            $id = self::add_learner($package->id, $name, $email, true,
+                $package->openverify ? time() + self::HOLD_TIME : 0);
         } finally {
             $lock->release();
         }
@@ -389,7 +447,8 @@ class manager {
         if ($token === '') {
             return null;
         }
-        return $DB->get_record('local_enrollocus_scorm_user', ['token' => $token, 'active' => 1]) ?: null;
+        return $DB->get_record('local_enrollocus_scorm_user',
+            ['token' => $token, 'active' => 1, 'heldtill' => 0]) ?: null;
     }
 
     /**

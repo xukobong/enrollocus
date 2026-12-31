@@ -102,6 +102,7 @@ foreach ($DB->get_records('local_enrollocus_scorm_user', ['packageid' => $id], '
         'link'       => manager::get_link($learner)->out(false),
         'active'     => (bool) $learner->active,
         'joined'     => (bool) $learner->selfenrolled,
+        'unconfirmed' => (bool) $learner->heldtill,
         'status'     => get_string('scorm_status_' . $learner->status, 'local_enrollocus'),
         'badge'      => $badges[$learner->status],
         'score'      => manager::format_percent($learner->score === null ? null : (float) $learner->score),

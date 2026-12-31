@@ -851,7 +851,7 @@ enrollocus/
 | 0.1.0 | 2026082300 | Initial dashboard: enrolment + completion snapshots, summary cards, per-course drill-down, first chart. |
 | 0.2.0 | 2026082300 | Activity rollups, daily stats task, exports, course selector. |
 | 0.3.0 | 2026082700 | Risk scores (0–100) per learner + averages, new-enrolments delta, completion-tracking flag, site-wide course table with sorting, chart layer rebuilt on Moodle core chart API, upgrade path from 0.2.x. |
-| 0.4.0 | 2026123104 | SCORM library: upload packages, enrol learners by personal link, track results. Fixed all exports, which failed on a missing class. |
+| 0.4.0 | 2026123105 | SCORM library: upload packages, enrol learners by personal link, track results. Fixed all exports, which failed on a missing class. |
 
 ---
 
@@ -880,6 +880,9 @@ to join, a limit on places, and confirming email addresses.
 - The same browser is remembered, so opening the link again offers to continue.
 - An address that is already enrolled is never let in from the form, since
   anyone could type it. Its owner is emailed the personal link instead.
+- With email confirmation and a limit on places, a place is kept for 24 hours
+  after signing up. If the emailed link has not been opened by then, the place
+  is free for others; opening it later still works while there is room.
 - Without email confirmation, names and addresses are whatever people typed.
   Those learners are marked "joined by share link", also in downloads.
 

@@ -58,7 +58,7 @@
             <tbody>
                 {{#learners}}
                 <tr>
-                    <td>{{name}}<br><small class="text-muted">{{email}}{{#joined}} &middot; {{#str}}scorm_joined, local_enrollocus{{/str}}{{/joined}}</small></td>
+                    <td>{{name}}<br><small class="text-muted">{{email}}{{#joined}} &middot; {{#str}}scorm_joined, local_enrollocus{{/str}}{{/joined}}{{#unconfirmed}} &middot; {{#str}}scorm_unconfirmed, local_enrollocus{{/str}}{{/unconfirmed}}</small></td>
                     <td><span class="badge badge-{{badge}} bg-{{badge}}">{{status}}</span></td>
                     <td>{{score}}</td>
                     <td>{{time}}</td>

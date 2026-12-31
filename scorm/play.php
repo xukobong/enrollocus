@@ -30,6 +30,14 @@ header('Referrer-Policy: same-origin');
 header('X-Robots-Tag: noindex');
 
 if (isset($_GET['t'])) {
+    if (!manager::confirm_place($token)) {
+        http_response_code(403);
+        echo $OUTPUT->render_from_template('local_enrollocus/scorm_player', [
+            'title' => get_string('scorm_place_lost_title', 'local_enrollocus'),
+            'error' => get_string('scorm_place_lost', 'local_enrollocus'),
+        ]);
+        die;
+    }
     $learner = manager::get_learner_by_token($token);
     if (!$learner) {
         http_response_code(404);

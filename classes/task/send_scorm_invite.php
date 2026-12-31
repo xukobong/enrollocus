@@ -39,6 +39,9 @@ class send_scorm_invite extends \core\task\adhoc_task {
             'site'   => format_string($SITE->fullname),
         ];
         $text = get_string('scorm_invite_body', 'local_enrollocus', $a);
+        if ($package->openlimit && $learner->heldtill > time()) {
+            $text .= "\n\n" . get_string('scorm_invite_hold', 'local_enrollocus');
+        }
         $html = str_replace(s($a->link), \html_writer::link($a->link, s($a->link)), nl2br(s($text)));
         $sent = email_to_user($recipient, $noreply,
             get_string('scorm_invite_subject', 'local_enrollocus', $a), $text, $html);

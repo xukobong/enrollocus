@@ -134,6 +134,7 @@
         <FIELD NAME="token" TYPE="char" LENGTH="64" NOTNULL="true"/>
         <FIELD NAME="active" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1"/>
         <FIELD NAME="selfenrolled" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" COMMENT="1 = joined by the open link"/>
+        <FIELD NAME="heldtill" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="place kept until then for an unconfirmed email address, 0 = confirmed"/>
         <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="notstarted" COMMENT="notstarted|incomplete|completed|passed|failed"/>
         <FIELD NAME="score" TYPE="number" LENGTH="5" NOTNULL="false" DECIMALS="2"/>
         <FIELD NAME="totaltime" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
