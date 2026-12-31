@@ -1,0 +1,49 @@
+{{!
+    @template local_enrollocus/scorm_join
+
+    Stand-alone page behind the open share link: a form, a "continue" button
+    for a returning learner, or just a message.
+}}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{title}}</title>
+    <style>
+        body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1d2125; }
+        main { max-width: 26rem; margin: 0 auto; padding: 4rem 1.25rem; }
+        h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 1rem; }
+        label { display: block; font-weight: 600; margin-top: 1rem; }
+        input { box-sizing: border-box; width: 100%; font: inherit; padding: .6rem .7rem; margin-top: .25rem; border: 1px solid #8f959e; border-radius: .4rem; }
+        .button { box-sizing: border-box; display: block; width: 100%; margin: 1.5rem 0; padding: .7rem; border: 0; border-radius: .4rem; background: #0f6cbf; color: #fff; font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
+        .button:hover { background: #0c5699; }
+        .error { padding: .6rem .8rem; border-radius: .4rem; background: #f8d7da; color: #6a1a21; }
+        .extra { position: absolute; left: -9999px; }
+        small { color: #5b6570; }
+    </style>
+</head>
+<body>
+<main>
+    <h1>{{title}}</h1>
+    {{#message}}<p>{{message}}</p>{{/message}}
+    {{#continueurl}}
+        <a class="button" href="{{continueurl}}">{{continuelabel}}</a>
+        {{#form}}<p>{{#str}}scorm_join_other, local_enrollocus{{/str}}</p>{{/form}}
+    {{/continueurl}}
+    {{#form}}
+        {{^continueurl}}<p>{{#str}}scorm_join_intro, local_enrollocus{{/str}}</p>{{/continueurl}}
+        {{#error}}<p class="error" role="alert">{{error}}</p>{{/error}}
+        <form method="post" action="{{action}}">
+            <label for="name">{{#str}}scorm_join_name, local_enrollocus{{/str}}</label>
+            <input id="name" name="name" value="{{name}}" maxlength="100" autocomplete="name" required>
+            <label for="email">{{#str}}scorm_join_email, local_enrollocus{{/str}}</label>
+            <input id="email" name="email" type="email" value="{{email}}" maxlength="100" autocomplete="email" required>
+            <div class="extra" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>
+            <button class="button">{{#str}}scorm_join_submit, local_enrollocus{{/str}}</button>
+        </form>
+        <small>{{#str}}scorm_join_privacy, local_enrollocus{{/str}}</small>
+    {{/form}}
+</main>
+</body>
+</html>

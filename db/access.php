@@ -53,4 +53,15 @@ $capabilities = [
             'manager'        => CAP_ALLOW,
         ],
     ],
+
+    // Upload SCORM packages, enrol learners on them and see their results.
+    // Packages run their own JavaScript on this site, hence RISK_XSS.
+    'local/enrollocus:managescorm' => [
+        'riskbitmask'   => RISK_XSS | RISK_PERSONAL | RISK_SPAM,
+        'captype'       => 'write',
+        'contextlevel'  => CONTEXT_SYSTEM,
+        'archetypes'    => [
+            'manager' => CAP_ALLOW,
+        ],
+    ],
 ];

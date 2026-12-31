@@ -22,6 +22,9 @@
             <option value="{{id}}" {{#selected}}selected{{/selected}}>{{fullname}}</option>
             {{/availablecourses}}
         </select>
+        {{#scormurl}}
+        <a class="btn btn-secondary ml-2 ms-2" href="{{scormurl}}">{{#str}} scorm_library, local_enrollocus {{/str}}</a>
+        {{/scormurl}}
     </div>
 
     {{#hascourse}}

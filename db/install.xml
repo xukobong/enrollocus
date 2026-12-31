@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/enrollocus/db" VERSION="20260823" COMMENT="XMLDB file for local_enrollocus">
+<XMLDB PATH="local/enrollocus/db" VERSION="20261231" COMMENT="XMLDB file for local_enrollocus">
   <TABLES>
 
     <TABLE NAME="local_enrollocus_enrol" COMMENT="Enrollment snapshot, kept in sync via event observers">
@@ -84,5 +84,93 @@
       </INDEXES>
     </TABLE>
 
+    <TABLE NAME="local_enrollocus_scorm" COMMENT="SCORM packages in the library">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true"/>
+        <FIELD NAME="scormversion" TYPE="char" LENGTH="10" NOTNULL="true" COMMENT="1.2|2004"/>
+        <FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="opentoken" TYPE="char" LENGTH="64" NOTNULL="false" COMMENT="secret part of the open share link"/>
+        <FIELD NAME="openactive" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="openexpiry" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="0 = never"/>
+        <FIELD NAME="openlimit" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="most learners who can join by the open link, 0 = no limit"/>
+        <FIELD NAME="openverify" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" COMMENT="1 = personal link is only sent by email"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="timecreated" UNIQUE="false" FIELDS="timecreated"/>
+        <INDEX NAME="opentoken" UNIQUE="false" FIELDS="opentoken"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_enrollocus_scorm_sco" COMMENT="Launchable items of a SCORM package, read from imsmanifest.xml">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="packageid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="identifier" TYPE="char" LENGTH="255" NOTNULL="true"/>
+        <FIELD NAME="title" TYPE="char" LENGTH="255" NOTNULL="true"/>
+        <FIELD NAME="launch" TYPE="text" NOTNULL="true"/>
+        <FIELD NAME="scormtype" TYPE="char" LENGTH="10" NOTNULL="true" DEFAULT="sco" COMMENT="sco|asset"/>
+        <FIELD NAME="launchdata" TYPE="text" NOTNULL="false"/>
+        <FIELD NAME="masteryscore" TYPE="number" LENGTH="10" NOTNULL="false" DECIMALS="5"/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="packageid_sortorder" UNIQUE="false" FIELDS="packageid, sortorder"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_enrollocus_scorm_user" COMMENT="Learners enrolled on a SCORM package. They have no Moodle account; the token is their access.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="packageid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true"/>
+        <FIELD NAME="email" TYPE="char" LENGTH="100" NOTNULL="true"/>
+        <FIELD NAME="token" TYPE="char" LENGTH="64" NOTNULL="true"/>
+        <FIELD NAME="active" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1"/>
+        <FIELD NAME="selfenrolled" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" COMMENT="1 = joined by the open link"/>
+        <FIELD NAME="heldtill" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="place kept until then for an unconfirmed email address, 0 = confirmed"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="notstarted" COMMENT="notstarted|incomplete|completed|passed|failed"/>
+        <FIELD NAME="score" TYPE="number" LENGTH="5" NOTNULL="false" DECIMALS="2"/>
+        <FIELD NAME="totaltime" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="timeinvited" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="timestarted" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="timecompleted" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="lastaccess" TYPE="int" LENGTH="10" NOTNULL="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="packageid_email" UNIQUE="true" FIELDS="packageid, email"/>
+        <INDEX NAME="token" UNIQUE="true" FIELDS="token"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_enrollocus_scorm_trk" COMMENT="Saved SCORM state and result per learner per SCO">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="learnerid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="scoid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="completion" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="incomplete"/>
+        <FIELD NAME="success" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="unknown"/>
+        <FIELD NAME="score" TYPE="number" LENGTH="5" NOTNULL="false" DECIMALS="2"/>
+        <FIELD NAME="totaltime" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="cmidata" TYPE="text" NOTNULL="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="learnerid_scoid" UNIQUE="true" FIELDS="learnerid, scoid"/>
+      </INDEXES>
+    </TABLE>
   </TABLES>
 </XMLDB>

@@ -7,6 +7,9 @@ namespace local_enrollocus\task;
 
 defined('MOODLE_INTERNAL') || die();
 
+global $CFG;
+require_once($CFG->libdir . '/completionlib.php');
+
 /**
  * Scheduled task (every 15 min) that rolls per-course enrolment / completion /
  * activity data into local_enrollocus_stats_daily so the dashboard reads one
