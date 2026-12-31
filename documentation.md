@@ -755,7 +755,12 @@ for any host that runs containers. Build it from the repository root. It needs:
 - a volume at `/var/www/moodledata`, and HTTP on port 80
 - `MOODLE_URL`, the public address (on Railway it is worked out)
 
-Outgoing email is switched off there, so copy learner links by hand.
+`preview/render/Dockerfile` is the same site with the database and demo data
+inside the image, for hosts without a persistent disk. It needs only
+`ADMIN_PASSWORD` (and `MOODLE_URL`, except on Render). **Every restart, sleep or
+deploy resets it to the demo state**, uploads and learner links included.
+
+Outgoing email is switched off in both, so copy learner links by hand.
 
 ## 16. Developer guide
 

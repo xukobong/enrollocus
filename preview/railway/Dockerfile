@@ -12,5 +12,6 @@ COPY --from=plugin /preview/railway/config.php /preview/seed.php /preview/seed-s
 COPY --from=plugin /preview/sample-scorm /opt/sample-scorm
 COPY --from=plugin /preview/railway/start.sh /usr/local/bin/start-preview
 # The seed scripts are command line only (CLI_SCRIPT), so they are inert over the web.
+ENV APACHE_DOCUMENT_ROOT=/var/www/html
 ENTRYPOINT []
 CMD ["start-preview"]
