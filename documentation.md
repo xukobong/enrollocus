@@ -851,7 +851,7 @@ enrollocus/
 | 0.1.0 | 2026082300 | Initial dashboard: enrolment + completion snapshots, summary cards, per-course drill-down, first chart. |
 | 0.2.0 | 2026082300 | Activity rollups, daily stats task, exports, course selector. |
 | 0.3.0 | 2026082700 | Risk scores (0–100) per learner + averages, new-enrolments delta, completion-tracking flag, site-wide course table with sorting, chart layer rebuilt on Moodle core chart API, upgrade path from 0.2.x. |
-| 0.4.0 | 2026123102 | SCORM library: upload packages, enrol learners by personal link, track results. Fixed all exports, which failed on a missing class. |
+| 0.4.0 | 2026123103 | SCORM library: upload packages, enrol learners by personal link, track results. Fixed all exports, which failed on a missing class. |
 
 ---
 
@@ -868,6 +868,15 @@ Learners do **not** need a Moodle account: each gets a personal link.
    outgoing mail must be set up).
 4. Status, score, time spent and last access appear in the learner table.
 
+5. The cards above the form total the course up, and the library compares courses.
+   **Download results** gives one row per learner as CSV, Excel, JSON and so on.
+
+How the totals are counted:
+
+- **Completion rate**: completed or passed, out of everyone enrolled.
+- **Pass rate**: passed, out of those who passed or failed.
+- **Average score / time**: only learners who have a score / have spent time.
+
 **Preview** opens the course without saving anything. **Turn off link** blocks a
 learner at once and keeps their results; **Remove** deletes both.
 
@@ -875,6 +884,7 @@ learner at once and keeps their results; **Remove** deletes both.
 | Piece | Role |
 |---|---|
 | `scorm/index.php`, `upload.php`, `view.php` | Manager pages, need `managescorm` |
+| `scorm/export.php` | Result downloads, need `managescorm` |
 | `scorm/play.php` | Player: `?t=TOKEN` for learners, `?id=N` for preview |
 | `scorm/track.php` | Receives progress; the token is the credential |
 | `classes/scorm/manifest.php` | Reads `imsmanifest.xml` |

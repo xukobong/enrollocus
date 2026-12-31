@@ -14,6 +14,22 @@
         <span class="text-muted">SCORM {{version}}</span>
     </div>
 
+    {{#haslearners}}
+    <div class="row">
+        {{#cards}}
+        <div class="col-6 col-lg mb-3">
+            <div class="card h-100">
+                <div class="card-body text-center">
+                    <div class="enrollocus-card-value">{{value}}</div>
+                    <div class="text-muted small text-uppercase">{{label}}</div>
+                </div>
+            </div>
+        </div>
+        {{/cards}}
+    </div>
+    <p>{{#statuses}}<span class="badge badge-{{badge}} bg-{{badge}} mr-2 me-2">{{label}}: {{count}}</span>{{/statuses}}</p>
+    {{/haslearners}}
+
     {{{enrolform}}}
 
     <h3>{{#str}}scorm_learners, local_enrollocus{{/str}} ({{total}})</h3>
@@ -64,5 +80,6 @@
         </table>
     </div>
     {{{pagingbar}}}
+    {{{download}}}
     {{/haslearners}}
 </div>

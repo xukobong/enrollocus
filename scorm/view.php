@@ -93,11 +93,30 @@ foreach ($DB->get_records('local_enrollocus_scorm_user', ['packageid' => $id], '
         'active'     => (bool) $learner->active,
         'status'     => get_string('scorm_status_' . $learner->status, 'local_enrollocus'),
         'badge'      => $badges[$learner->status],
-        'score'      => $learner->score === null ? '-' : format_float($learner->score, 0) . '%',
+        'score'      => manager::format_percent($learner->score === null ? null : (float) $learner->score),
         'time'       => $learner->totaltime ? format_time($learner->totaltime) : '-',
         'lastaccess' => $learner->lastaccess ? userdate($learner->lastaccess, get_string('strftimedatetimeshort', 'langconfig')) : '-',
         'invited'    => (bool) $learner->timeinvited,
     ];
+}
+
+$summary = manager::get_summaries($id)[$id];
+$cards = [
+    ['label' => get_string('summary_enrolled', 'local_enrollocus'), 'value' => $summary->enrolled],
+    ['label' => get_string('scorm_completionrate', 'local_enrollocus'), 'value' => manager::format_percent($summary->completionrate)],
+    ['label' => get_string('scorm_passrate', 'local_enrollocus'), 'value' => manager::format_percent($summary->passrate)],
+    ['label' => get_string('scorm_avgscore', 'local_enrollocus'), 'value' => manager::format_percent($summary->avgscore)],
+    ['label' => get_string('scorm_avgtime', 'local_enrollocus'), 'value' => $summary->avgtime ? format_time($summary->avgtime) : '-'],
+];
+$statuses = [];
+foreach ($badges as $status => $badge) {
+    if ($summary->$status > 0) {
+        $statuses[] = [
+            'label' => get_string('scorm_status_' . $status, 'local_enrollocus'),
+            'count' => $summary->$status,
+            'badge' => $badge,
+        ];
+    }
 }
 
 echo $OUTPUT->header();
@@ -111,6 +130,11 @@ echo $OUTPUT->render_from_template('local_enrollocus/scorm_package', [
     'enrolform'   => $form->render(),
     'haslearners' => $total > 0,
     'total'       => $total,
+    'cards'       => $cards,
+    'statuses'    => $statuses,
+    'download'    => $total ? $OUTPUT->download_dataformat_selector(
+        get_string('scorm_download', 'local_enrollocus'),
+        new moodle_url('/local/enrollocus/scorm/export.php'), 'format', ['id' => $id, 'sesskey' => sesskey()]) : '',
     'learners'    => $rows,
     'pagingbar'   => $OUTPUT->paging_bar($total, $page, $perpage, $url),
 ]);

@@ -192,6 +192,58 @@ class manager {
     }
 
     /**
+     * Result totals per package.
+     *
+     * Completion rate: learners who completed or passed, out of all enrolled.
+     * Pass rate: learners who passed, out of those who passed or failed.
+     * Average score and time only count learners who have one.
+     * A rate or average with nothing to count is null.
+     *
+     * @param int $packageid One package, or 0 for all.
+     * @return \stdClass[] Keyed by package id; packages without learners are included.
+     */
+    public static function get_summaries(int $packageid = 0): array {
+        global $DB;
+
+        $count = function(string $status): string {
+            return "SUM(CASE WHEN l.status = '$status' THEN 1 ELSE 0 END) AS $status";
+        };
+        $rows = $DB->get_records_sql(
+            "SELECT p.id, COUNT(l.id) AS enrolled,
+                    {$count('notstarted')}, {$count('incomplete')}, {$count('completed')},
+                    {$count('passed')}, {$count('failed')},
+                    AVG(l.score) AS avgscore,
+                    AVG(CASE WHEN l.totaltime > 0 THEN l.totaltime ELSE NULL END) AS avgtime
+               FROM {local_enrollocus_scorm} p
+          LEFT JOIN {local_enrollocus_scorm_user} l ON l.packageid = p.id" .
+            ($packageid ? ' WHERE p.id = :id' : '') . '
+           GROUP BY p.id',
+            $packageid ? ['id' => $packageid] : []
+        );
+        foreach ($rows as $row) {
+            foreach (['enrolled', 'notstarted', 'incomplete', 'completed', 'passed', 'failed'] as $key) {
+                $row->$key = (int) $row->$key;
+            }
+            $graded = $row->passed + $row->failed;
+            $row->completionrate = $row->enrolled ? ($row->completed + $row->passed) / $row->enrolled * 100 : null;
+            $row->passrate = $graded ? $row->passed / $graded * 100 : null;
+            $row->avgscore = $row->avgscore === null ? null : (float) $row->avgscore;
+            $row->avgtime = $row->avgtime === null ? null : (int) round($row->avgtime);
+        }
+        return $rows;
+    }
+
+    /**
+     * A percentage for display, or "-" when there is none.
+     *
+     * @param float|null $value
+     * @return string
+     */
+    public static function format_percent(?float $value): string {
+        return $value === null ? '-' : format_float($value, 0) . '%';
+    }
+
+    /**
      * Remove a learner and their results.
      *
      * @param int $learnerid

@@ -15,7 +15,9 @@
                     <th scope="col">{{#str}}scorm_version, local_enrollocus{{/str}}</th>
                     <th scope="col">{{#str}}scorm_uploadedon, local_enrollocus{{/str}}</th>
                     <th scope="col">{{#str}}scorm_learners, local_enrollocus{{/str}}</th>
-                    <th scope="col">{{#str}}summary_completed, local_enrollocus{{/str}}</th>
+                    <th scope="col">{{#str}}scorm_completionrate, local_enrollocus{{/str}}</th>
+                    <th scope="col">{{#str}}scorm_passrate, local_enrollocus{{/str}}</th>
+                    <th scope="col">{{#str}}scorm_avgscore, local_enrollocus{{/str}}</th>
                     <th scope="col"><span class="sr-only visually-hidden">{{#str}}scorm_preview, local_enrollocus{{/str}}</span></th>
                 </tr>
             </thead>
@@ -26,12 +28,15 @@
                     <td>{{version}}</td>
                     <td>{{uploaded}}</td>
                     <td>{{learners}}</td>
-                    <td>{{completed}}</td>
+                    <td>{{completion}}</td>
+                    <td>{{passrate}}</td>
+                    <td>{{avgscore}}</td>
                     <td><a href="{{previewurl}}">{{#str}}scorm_preview, local_enrollocus{{/str}}</a></td>
                 </tr>
                 {{/packages}}
             </tbody>
         </table>
     </div>
+    {{{download}}}
     {{/haspackages}}
 </div>
