@@ -437,6 +437,83 @@ class manager {
     }
 
     /**
+     * Everything held about one learner, by email address, for them to read.
+     * Personal links are left out: they are credentials, not information.
+     *
+     * @param string $email Lower case.
+     * @return array[] One entry per course.
+     */
+    public static function get_personal_data(string $email): array {
+        global $DB;
+
+        $date = function($time) {
+            return $time ? userdate($time, '%Y-%m-%d %H:%M', 99, false) : null;
+        };
+        $number = function($value) {
+            return $value === null ? null : (float) $value;
+        };
+        $learners = $DB->get_records_sql(
+            'SELECT l.*, p.name AS course
+               FROM {local_enrollocus_scorm_user} l
+               JOIN {local_enrollocus_scorm} p ON p.id = l.packageid
+              WHERE l.email = ?
+           ORDER BY l.id', [$email]);
+        $courses = [];
+        foreach ($learners as $learner) {
+            $tracks = $DB->get_records_sql(
+                'SELECT t.*, s.title
+                   FROM {local_enrollocus_scorm_trk} t
+                   JOIN {local_enrollocus_scorm_sco} s ON s.id = t.scoid
+                  WHERE t.learnerid = ?
+               ORDER BY s.sortorder, s.id', [$learner->id]);
+            $items = [];
+            foreach ($tracks as $track) {
+                $items[] = [
+                    'title'            => $track->title,
+                    'completion'       => $track->completion,
+                    'success'          => $track->success,
+                    'score'            => $number($track->score),
+                    'timespentseconds' => (int) $track->totaltime,
+                    'started'          => $date($track->timecreated),
+                    'lastsaved'        => $date($track->timemodified),
+                    // What the course itself recorded, such as answers and position.
+                    'savedstate'       => json_decode((string) $track->cmidata, true),
+                ];
+            }
+            $courses[] = [
+                'course'           => $learner->course,
+                'name'             => $learner->name,
+                'email'            => $learner->email,
+                'joinedbylink'     => (bool) $learner->selfenrolled,
+                'emailunconfirmed' => (bool) $learner->heldtill,
+                'linkactive'       => (bool) $learner->active,
+                'status'           => get_string('scorm_status_' . $learner->status, 'local_enrollocus'),
+                'score'            => $number($learner->score),
+                'timespentseconds' => (int) $learner->totaltime,
+                'enrolled'         => $date($learner->timecreated),
+                'invited'          => $date($learner->timeinvited),
+                'started'          => $date($learner->timestarted),
+                'completed'        => $date($learner->timecompleted),
+                'lastaccess'       => $date($learner->lastaccess),
+                'items'            => $items,
+            ];
+        }
+        return $courses;
+    }
+
+    /**
+     * Remove one learner, by email address, from every course.
+     *
+     * @param string $email Lower case.
+     */
+    public static function delete_personal_data(string $email): void {
+        global $DB;
+        foreach ($DB->get_fieldset_select('local_enrollocus_scorm_user', 'id', 'email = ?', [$email]) as $id) {
+            self::remove_learner((int) $id);
+        }
+    }
+
+    /**
      * The learner a link belongs to, or null if it is unknown or switched off.
      *
      * @param string $token

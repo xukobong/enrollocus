@@ -175,7 +175,8 @@ local/enrollocus/
 - [x] Result totals per package, export of SCORM results
 - [x] Open share links where learners enter their own name and email, with expiry, places and email check
 - [ ] Replace a package with a new version
-- [ ] Privacy provider; serve content from a separate domain
+- [x] Privacy: Moodle privacy provider, and data requests from learners without an account
+- [ ] Serve content from a separate domain
 - [ ] Results from Moodle's own SCORM activities alongside
 
 ### Phase 4 — Reporting & communications

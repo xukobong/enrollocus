@@ -42,6 +42,7 @@ foreach ($rows as $row) {
 echo $OUTPUT->header();
 echo $OUTPUT->render_from_template('local_enrollocus/scorm_library', [
     'uploadurl'   => (new moodle_url('/local/enrollocus/scorm/upload.php'))->out(false),
+    'privacyurl'  => (new moodle_url('/local/enrollocus/scorm/privacy.php'))->out(false),
     'haspackages' => !empty($packages),
     'packages'    => $packages,
     'download'    => $anylearners ? $OUTPUT->download_dataformat_selector(
