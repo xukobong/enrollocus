@@ -173,8 +173,8 @@ local/enrollocus/
 - [x] Enrol learners without Moodle accounts, by personal link or email
 - [x] Per-learner status, score, time and last access
 - [x] Result totals per package, export of SCORM results
-- [ ] Replace a package with a new version; link expiry
-- [ ] Open share links where learners enter their own name and email
+- [x] Open share links where learners enter their own name and email, with expiry, places and email check
+- [ ] Replace a package with a new version
 - [ ] Privacy provider; serve content from a separate domain
 - [ ] Results from Moodle's own SCORM activities alongside
 

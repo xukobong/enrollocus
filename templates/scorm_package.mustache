@@ -31,6 +31,14 @@
     {{/haslearners}}
 
     {{{enrolform}}}
+    {{{openform}}}
+    {{#hasopenlink}}
+    <form method="post" action="{{actionurl}}" class="mb-3">
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <button class="btn btn-link p-0" name="action" value="newlink">{{#str}}scorm_open_renew, local_enrollocus{{/str}}</button>
+        <small class="text-muted">{{#str}}scorm_open_renew_hint, local_enrollocus{{/str}}</small>
+    </form>
+    {{/hasopenlink}}
 
     <h3>{{#str}}scorm_learners, local_enrollocus{{/str}} ({{total}})</h3>
     {{^haslearners}}<p>{{#str}}scorm_nolearners, local_enrollocus{{/str}}</p>{{/haslearners}}
@@ -50,7 +58,7 @@
             <tbody>
                 {{#learners}}
                 <tr>
-                    <td>{{name}}<br><small class="text-muted">{{email}}</small></td>
+                    <td>{{name}}<br><small class="text-muted">{{email}}{{#joined}} &middot; {{#str}}scorm_joined, local_enrollocus{{/str}}{{/joined}}</small></td>
                     <td><span class="badge badge-{{badge}} bg-{{badge}}">{{status}}</span></td>
                     <td>{{score}}</td>
                     <td>{{time}}</td>

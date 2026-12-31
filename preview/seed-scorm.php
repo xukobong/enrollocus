@@ -41,4 +41,5 @@ foreach ($results as $email => $result) {
     manager::record_launch($learner, $sco);
     manager::save_track($learner, $sco, $result);
 }
+manager::save_open_link($packageid, true);
 mtrace('Seeded the sample SCORM course.');

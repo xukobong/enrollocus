@@ -162,22 +162,146 @@ class manager {
                     ['packageid' => $packageid, 'email' => $learner['email']])) {
                 continue;
             }
-            $id = $DB->insert_record('local_enrollocus_scorm_user', (object) [
-                'packageid'   => $packageid,
-                'name'        => $learner['name'],
-                'email'       => $learner['email'],
-                'token'       => bin2hex(random_bytes(20)),
-                'active'      => 1,
-                'status'      => 'notstarted',
-                'totaltime'   => 0,
-                'timecreated' => time(),
-            ]);
+            $id = self::add_learner($packageid, $learner['name'], $learner['email'], false);
             if ($sendemail) {
                 self::queue_invite($id);
             }
             $added++;
         }
         return $added;
+    }
+
+    /**
+     * @param int $packageid
+     * @param string $name
+     * @param string $email Lower case.
+     * @param bool $selfenrolled Joined by the open link.
+     * @return int Learner id.
+     */
+    private static function add_learner(int $packageid, string $name, string $email, bool $selfenrolled): int {
+        global $DB;
+        return $DB->insert_record('local_enrollocus_scorm_user', (object) [
+            'packageid'    => $packageid,
+            'name'         => $name,
+            'email'        => $email,
+            'token'        => bin2hex(random_bytes(20)),
+            'active'       => 1,
+            'selfenrolled' => $selfenrolled ? 1 : 0,
+            'status'       => 'notstarted',
+            'totaltime'    => 0,
+            'timecreated'  => time(),
+        ]);
+    }
+
+    /**
+     * Change a package's open share link.
+     *
+     * @param int $packageid
+     * @param bool $active
+     * @param int $expiry Last moment to join, 0 for never.
+     * @param int $limit Most learners who can join by it, 0 for no limit.
+     * @param bool $verify Send the personal link by email instead of opening the course.
+     */
+    public static function save_open_link(int $packageid, bool $active, int $expiry = 0, int $limit = 0,
+            bool $verify = false): void {
+        global $DB;
+        $DB->update_record('local_enrollocus_scorm', (object) [
+            'id'           => $packageid,
+            'openactive'   => $active ? 1 : 0,
+            'openexpiry'   => max(0, $expiry),
+            'openlimit'    => max(0, $limit),
+            'openverify'   => $verify ? 1 : 0,
+            'timemodified' => time(),
+        ]);
+        if ($active && !$DB->get_field('local_enrollocus_scorm', 'opentoken', ['id' => $packageid])) {
+            self::renew_open_link($packageid);
+        }
+    }
+
+    /**
+     * Give the open share link a new address, so the old one stops working.
+     *
+     * @param int $packageid
+     */
+    public static function renew_open_link(int $packageid): void {
+        global $DB;
+        $DB->set_field('local_enrollocus_scorm', 'opentoken', bin2hex(random_bytes(20)), ['id' => $packageid]);
+    }
+
+    /**
+     * Why nobody new can join by the open link right now, or null if they can.
+     *
+     * @param \stdClass $package
+     * @return string|null 'off', 'expired' or 'full'
+     */
+    public static function open_link_closed(\stdClass $package): ?string {
+        global $DB;
+        if (!$package->openactive || !$package->opentoken) {
+            return 'off';
+        }
+        if ($package->openexpiry && $package->openexpiry < time()) {
+            return 'expired';
+        }
+        if ($package->openlimit && $DB->count_records('local_enrollocus_scorm_user',
+                ['packageid' => $package->id, 'selfenrolled' => 1]) >= $package->openlimit) {
+            return 'full';
+        }
+        return null;
+    }
+
+    /**
+     * Someone filled in the open link's form.
+     *
+     * An email address that is already enrolled never opens that learner's
+     * course: anyone could type it. Its owner is emailed the link instead.
+     *
+     * @param \stdClass $package
+     * @param string $name
+     * @param string $email
+     * @return array [outcome, learner|null]; the outcome is 'joined', 'emailed',
+     *               'exists', 'badname', 'bademail' or one of open_link_closed()
+     */
+    public static function join(\stdClass $package, string $name, string $email): array {
+        global $DB;
+
+        $name = trim(clean_param($name, PARAM_TEXT));
+        $email = \core_text::strtolower(trim($email));
+        // The name goes into the invitation email, so it must not carry a link.
+        if ($name === '' || \core_text::strlen($name) > 100 || preg_match('~//|www\.|[\r\n]~i', $name)) {
+            return ['badname', null];
+        }
+        if (!validate_email($email) || \core_text::strlen($email) > 100) {
+            return ['bademail', null];
+        }
+
+        // One at a time per package, so the limit holds and nobody is added twice.
+        $lock = \core\lock\lock_config::get_lock_factory('local_enrollocus_scorm')->get_lock('join' . $package->id, 10);
+        if (!$lock) {
+            throw new \moodle_exception('locktimeout');
+        }
+        try {
+            $existing = $DB->get_record('local_enrollocus_scorm_user', ['packageid' => $package->id, 'email' => $email]);
+            if ($existing) {
+                // Not more than one email every ten minutes, whoever is asking.
+                if ($existing->active && (int) $existing->timeinvited < time() - 600) {
+                    self::queue_invite($existing->id);
+                }
+                return ['exists', null];
+            }
+            $closed = self::open_link_closed($package);
+            if ($closed !== null) {
+                return [$closed, null];
+            }
+            $id = self::add_learner($package->id, $name, $email, true);
+        } finally {
+            $lock->release();
+        }
+
+        if ($package->openverify) {
+            self::queue_invite($id);
+            return ['emailed', null];
+        }
+        return ['joined', $DB->get_record('local_enrollocus_scorm_user', ['id' => $id], '*', MUST_EXIST)];
     }
 
     /**

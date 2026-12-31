@@ -36,7 +36,10 @@ if ($action !== '') {
         ? $DB->get_record('local_enrollocus_scorm_user', ['id' => $learnerid, 'packageid' => $id], '*', MUST_EXIST)
         : null;
 
-    if (($action === 'remove' && $learner) || $action === 'delete') {
+    if ($action === 'newlink') {
+        manager::renew_open_link($id);
+        redirect($url, get_string('scorm_open_renewed', 'local_enrollocus'), null, \core\output\notification::NOTIFY_SUCCESS);
+    } else if (($action === 'remove' && $learner) || $action === 'delete') {
         if (!$confirm) {
             $question = $action === 'remove'
                 ? get_string('scorm_remove_confirm', 'local_enrollocus', s($learner->name))
@@ -78,6 +81,13 @@ if ($data = $form->get_data()) {
         ? \core\output\notification::NOTIFY_WARNING : \core\output\notification::NOTIFY_SUCCESS);
 }
 
+$openform = new \local_enrollocus\form\scorm_open($url, ['package' => $package]);
+if ($data = $openform->get_data()) {
+    manager::save_open_link($id, !empty($data->openactive), (int) $data->openexpiry, (int) $data->openlimit,
+        !empty($data->openverify));
+    redirect($url, get_string('changessaved'), null, \core\output\notification::NOTIFY_SUCCESS);
+}
+
 $total = $DB->count_records('local_enrollocus_scorm_user', ['packageid' => $id]);
 $badges = [
     'notstarted' => 'secondary', 'incomplete' => 'info', 'completed' => 'success', 'passed' => 'success', 'failed' => 'danger',
@@ -91,6 +101,7 @@ foreach ($DB->get_records('local_enrollocus_scorm_user', ['packageid' => $id], '
         'email'      => $learner->email,
         'link'       => manager::get_link($learner)->out(false),
         'active'     => (bool) $learner->active,
+        'joined'     => (bool) $learner->selfenrolled,
         'status'     => get_string('scorm_status_' . $learner->status, 'local_enrollocus'),
         'badge'      => $badges[$learner->status],
         'score'      => manager::format_percent($learner->score === null ? null : (float) $learner->score),
@@ -128,6 +139,8 @@ echo $OUTPUT->render_from_template('local_enrollocus/scorm_package', [
     'previewurl'  => (new moodle_url('/local/enrollocus/scorm/play.php', ['id' => $id]))->out(false),
     'version'     => $package->scormversion,
     'enrolform'   => $form->render(),
+    'openform'    => $openform->render(),
+    'hasopenlink' => (bool) $package->openactive,
     'haslearners' => $total > 0,
     'total'       => $total,
     'cards'       => $cards,

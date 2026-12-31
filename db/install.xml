@@ -90,6 +90,11 @@
         <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true"/>
         <FIELD NAME="scormversion" TYPE="char" LENGTH="10" NOTNULL="true" COMMENT="1.2|2004"/>
         <FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="opentoken" TYPE="char" LENGTH="64" NOTNULL="false" COMMENT="secret part of the open share link"/>
+        <FIELD NAME="openactive" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="openexpiry" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="0 = never"/>
+        <FIELD NAME="openlimit" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="most learners who can join by the open link, 0 = no limit"/>
+        <FIELD NAME="openverify" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" COMMENT="1 = personal link is only sent by email"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true"/>
       </FIELDS>
@@ -98,6 +103,7 @@
       </KEYS>
       <INDEXES>
         <INDEX NAME="timecreated" UNIQUE="false" FIELDS="timecreated"/>
+        <INDEX NAME="opentoken" UNIQUE="false" FIELDS="opentoken"/>
       </INDEXES>
     </TABLE>
     <TABLE NAME="local_enrollocus_scorm_sco" COMMENT="Launchable items of a SCORM package, read from imsmanifest.xml">
@@ -127,6 +133,7 @@
         <FIELD NAME="email" TYPE="char" LENGTH="100" NOTNULL="true"/>
         <FIELD NAME="token" TYPE="char" LENGTH="64" NOTNULL="true"/>
         <FIELD NAME="active" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1"/>
+        <FIELD NAME="selfenrolled" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" COMMENT="1 = joined by the open link"/>
         <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="notstarted" COMMENT="notstarted|incomplete|completed|passed|failed"/>
         <FIELD NAME="score" TYPE="number" LENGTH="5" NOTNULL="false" DECIMALS="2"/>
         <FIELD NAME="totaltime" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>

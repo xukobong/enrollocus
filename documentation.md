@@ -851,7 +851,7 @@ enrollocus/
 | 0.1.0 | 2026082300 | Initial dashboard: enrolment + completion snapshots, summary cards, per-course drill-down, first chart. |
 | 0.2.0 | 2026082300 | Activity rollups, daily stats task, exports, course selector. |
 | 0.3.0 | 2026082700 | Risk scores (0–100) per learner + averages, new-enrolments delta, completion-tracking flag, site-wide course table with sorting, chart layer rebuilt on Moodle core chart API, upgrade path from 0.2.x. |
-| 0.4.0 | 2026123103 | SCORM library: upload packages, enrol learners by personal link, track results. Fixed all exports, which failed on a missing class. |
+| 0.4.0 | 2026123104 | SCORM library: upload packages, enrol learners by personal link, track results. Fixed all exports, which failed on a missing class. |
 
 ---
 
@@ -871,6 +871,18 @@ Learners do **not** need a Moodle account: each gets a personal link.
 5. The cards above the form total the course up, and the library compares courses.
    **Download results** gives one row per learner as CSV, Excel, JSON and so on.
 
+### Open share link
+One link per course that anyone can use to join by entering a name and email.
+Turn it on under **Open share link** on the course page. Optional: a last date
+to join, a limit on places, and confirming email addresses.
+
+- Closing the link only stops new learners; those who joined keep their course.
+- The same browser is remembered, so opening the link again offers to continue.
+- An address that is already enrolled is never let in from the form, since
+  anyone could type it. Its owner is emailed the personal link instead.
+- Without email confirmation, names and addresses are whatever people typed.
+  Those learners are marked "joined by share link", also in downloads.
+
 How the totals are counted:
 
 - **Completion rate**: completed or passed, out of everyone enrolled.
@@ -885,6 +897,7 @@ learner at once and keeps their results; **Remove** deletes both.
 |---|---|
 | `scorm/index.php`, `upload.php`, `view.php` | Manager pages, need `managescorm` |
 | `scorm/export.php` | Result downloads, need `managescorm` |
+| `scorm/join.php` | Public form behind the open share link |
 | `scorm/play.php` | Player: `?t=TOKEN` for learners, `?id=N` for preview |
 | `scorm/track.php` | Receives progress; the token is the credential |
 | `classes/scorm/manifest.php` | Reads `imsmanifest.xml` |
