@@ -130,6 +130,7 @@ $string['scorm_contents'] = 'Course contents';
 $string['scorm_finished'] = 'Your progress has been sent. You can close this page.';
 $string['scorm_finished_preview'] = 'End of preview.';
 $string['scorm_unsaved'] = 'Your latest progress could not be saved. Check your connection and keep this page open.';
+$string['scorm_loadfailed'] = 'The course could not be opened. Check your connection and reload this page.';
 $string['scorm_badlink_title'] = 'This link does not work';
 $string['scorm_badlink'] = 'It may have been turned off or copied incompletely. Ask the person who sent it to you for a new one.';
 $string['scorm_invite_subject'] = 'Your course: {$a->course}';

@@ -11,6 +11,7 @@
 
     var settings = {
         autocommit: true,
+        autocommitSeconds: 3,
         // One shape for both SCORM versions; see manager::save_track().
         renderCommonCommitFields: true,
         alwaysSendTotalTime: true
@@ -20,7 +21,6 @@
     }
 
     var api = is12 ? new window.Scorm12API(settings) : new window.Scorm2004API(settings);
-    api.loadFromJSON(config.cmi);
     window[is12 ? 'API' : 'API_1484_11'] = api;
 
     api.on(is12 ? 'LMSFinish' : 'Terminate', function() {
@@ -48,5 +48,23 @@
         });
     });
 
-    frame.src = config.launch;
+    function launch(cmi) {
+        api.loadFromJSON(cmi);
+        frame.src = config.launch;
+    }
+
+    if (config.cmi) {
+        launch(config.cmi);
+        return;
+    }
+    // Never launch without the saved state: the content would start from
+    // scratch and overwrite it.
+    fetch(config.commiturl, {cache: 'no-store'}).then(function(response) {
+        if (!response.ok) {
+            throw new Error('HTTP ' + response.status);
+        }
+        return response.json();
+    }).then(launch).catch(function() {
+        document.getElementById('scorm-loadfailed').hidden = false;
+    });
 })();

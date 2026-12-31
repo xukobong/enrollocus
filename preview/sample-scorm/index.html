@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fire safety basics</title>
+<style>
+  body { margin: 0; font: 18px/1.55 system-ui, sans-serif; color: #22201d; background: #fbf8f3; }
+  main { max-width: 38rem; margin: 0 auto; padding: 2.5rem 1.25rem; }
+  h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 1rem; }
+  .step { color: #9a3412; font-weight: 600; }
+  fieldset { border: 0; padding: 0; margin: 0 0 1.5rem; }
+  legend { font-weight: 600; padding: 0; margin-bottom: .4rem; }
+  label { display: block; padding: .35rem 0; }
+  button { font: inherit; padding: .6rem 1.3rem; border: 1px solid #9a3412; border-radius: 6px; background: #9a3412; color: #fff; cursor: pointer; margin: 1.5rem .5rem 0 0; }
+  button.back { background: none; color: #9a3412; }
+</style>
+</head>
+<body>
+<main id="main"></main>
+<script>
+// A small SCORM 1.2 course: three pages, a quiz, and a bookmark to resume from.
+var api = null;
+for (var w = window; !api; w = w.parent) {
+  api = w.API || null;
+  if (w === w.parent) { break; }
+}
+var started = Date.now(), finished = false;
+function get(key) { return api ? api.LMSGetValue(key) : ''; }
+function set(key, value) { if (api) { api.LMSSetValue(key, String(value)); } }
+if (api) { api.LMSInitialize(''); }
+
+var pages = [
+  ['If you discover a fire', '<p>Raise the alarm first, before anything else. Shout, and use the nearest call point.</p><p>Then call the fire service, even if the fire looks small.</p>'],
+  ['Getting out', '<p>Leave by the nearest safe exit and close doors behind you to slow the smoke.</p><p>Use the stairs. A lift can stop, or open onto the fire.</p>'],
+  ['Once you are outside', '<p>Go straight to the assembly point so you can be counted.</p><p>Do not go back in for anything until the fire service says it is safe.</p>']
+];
+var quiz = [
+  ['You find a small fire. What do you do first?', ['Raise the alarm', 'Collect your things', 'Finish what you are doing'], 0],
+  ['Which way out?', ['The lift', 'The stairs'], 1],
+  ['When can you go back in?', ['After ten minutes', 'When the alarm stops', 'When the fire service says so'], 2]
+];
+var main = document.getElementById('main');
+
+function show(n) {
+  set('cmi.core.lesson_location', n);
+  if (n < pages.length) {
+    main.innerHTML = '<p class="step">Page ' + (n + 1) + ' of ' + pages.length + '</p><h1>' + pages[n][0] + '</h1>' + pages[n][1] +
+      (n ? '<button class="back">Back</button>' : '') + '<button class="next">' + (n === pages.length - 1 ? 'Take the quiz' : 'Next') + '</button>';
+    main.querySelector('.next').onclick = function() { show(n + 1); };
+    if (n) { main.querySelector('.back').onclick = function() { show(n - 1); }; }
+    return;
+  }
+  main.innerHTML = '<h1>Quick quiz</h1><form>' + quiz.map(function(q, i) {
+    return '<fieldset><legend>' + q[0] + '</legend>' + q[1].map(function(answer, j) {
+      return '<label><input type="radio" required name="q' + i + '" value="' + j + '"> ' + answer + '</label>';
+    }).join('') + '</fieldset>';
+  }).join('') + '<button>Submit answers</button></form>';
+  main.querySelector('form').onsubmit = function(e) {
+    e.preventDefault();
+    var form = this;
+    var right = quiz.filter(function(q, i) { return Number(form.elements['q' + i].value) === q[2]; }).length;
+    finish(right);
+  };
+}
+
+function finish(right) {
+  var score = Math.round(right / quiz.length * 100), passed = score >= 60;
+  set('cmi.core.score.min', 0);
+  set('cmi.core.score.max', 100);
+  set('cmi.core.score.raw', score);
+  set('cmi.core.lesson_status', passed ? 'passed' : 'failed');
+  set('cmi.core.lesson_location', 0);
+  leave('');
+  main.innerHTML = '<h1>' + (passed ? 'You passed' : 'Not quite') + '</h1><p>You got ' + right + ' of ' + quiz.length + ' right.' +
+    (passed ? '' : ' Open your link again to have another go.') + '</p>';
+}
+
+function leave(exit) {
+  if (finished || !api) { return; }
+  finished = true;
+  var s = Math.round((Date.now() - started) / 1000);
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  set('cmi.core.session_time', pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60));
+  set('cmi.core.exit', exit);
+  api.LMSFinish('');
+}
+window.addEventListener('pagehide', function() { leave('suspend'); });
+
+if (get('cmi.core.lesson_status') === 'not attempted') { set('cmi.core.lesson_status', 'incomplete'); }
+show(Math.min(Number(get('cmi.core.lesson_location')) || 0, pages.length));
+</script>
+</body>
+</html>

@@ -3,6 +3,9 @@ namespace local_enrollocus;
 
 defined('MOODLE_INTERNAL') || die();
 
+global $CFG;
+require_once($CFG->libdir . '/completionlib.php');
+
 /**
  * Keeps local_enrollocus_* summary tables in sync as Moodle events fire.
  * Deliberately writes small, cheap rows here — heavier aggregation

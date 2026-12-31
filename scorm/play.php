@@ -108,7 +108,9 @@ echo $OUTPUT->render_from_template('local_enrollocus/scorm_player', [
     'config'     => json_encode([
         'version'   => $package->scormversion,
         'launch'    => manager::get_launch_url($current, $learner ? $token : 'preview'),
-        'cmi'       => manager::get_initial_cmi($package, $current, $learner),
+        // Learners' saved state is fetched by the player instead: on a page reload,
+        // the old page sends its last progress only after this one was generated.
+        'cmi'       => $learner ? null : manager::get_initial_cmi($package, $current, null),
         'commiturl' => $learner ? "{$base}scorm/track.php?t={$token}&sco={$current->id}" : null,
     ], JSON_HEX_TAG | JSON_HEX_AMP),
 ]);

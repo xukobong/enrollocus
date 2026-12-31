@@ -1,7 +1,7 @@
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
-// Enrollocus - receives progress from the SCORM player.
+// Enrollocus - the SCORM player's saved progress: GET reads it, POST saves it.
 //
 // The learner's token is the credential: there is no session, so there is
 // nothing for a forged cross-site request to ride on.
@@ -24,6 +24,12 @@ $sco = $learner
 if (!$sco) {
     http_response_code(403);
     die(json_encode(['result' => false, 'errorCode' => 101]));
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    header('Cache-Control: no-store');
+    $package = $DB->get_record('local_enrollocus_scorm', ['id' => $learner->packageid], '*', MUST_EXIST);
+    die(json_encode(manager::get_initial_cmi($package, $sco, $learner)));
 }
 
 // SCORM allows 64 KB of suspend data; 1 MB leaves ample room for interactions.

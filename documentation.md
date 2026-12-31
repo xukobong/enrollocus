@@ -745,6 +745,18 @@ For development without touching a production site. Two options live in
 
 See `preview/README.md` for the step-by-step.
 
+### Hosted preview
+
+`preview/railway/Dockerfile` builds Moodle 4.5 with this plugin and demo data,
+for any host that runs containers. Build it from the repository root. It needs:
+
+- PostgreSQL, through `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`
+- `ADMIN_PASSWORD` and `DEMO_PASSWORD` (Moodle's password policy applies)
+- a volume at `/var/www/moodledata`, and HTTP on port 80
+- `MOODLE_URL`, the public address (on Railway it is worked out)
+
+Outgoing email is switched off there, so copy learner links by hand.
+
 ## 16. Developer guide
 
 ### File map
@@ -834,7 +846,7 @@ enrollocus/
 | 0.1.0 | 2026082300 | Initial dashboard: enrolment + completion snapshots, summary cards, per-course drill-down, first chart. |
 | 0.2.0 | 2026082300 | Activity rollups, daily stats task, exports, course selector. |
 | 0.3.0 | 2026082700 | Risk scores (0–100) per learner + averages, new-enrolments delta, completion-tracking flag, site-wide course table with sorting, chart layer rebuilt on Moodle core chart API, upgrade path from 0.2.x. |
-| 0.4.0 | 2026123100 | SCORM library: upload packages, enrol learners by personal link, track results. Fixed all exports, which failed on a missing class. |
+| 0.4.0 | 2026123101 | SCORM library: upload packages, enrol learners by personal link, track results. Fixed all exports, which failed on a missing class. |
 
 ---
 

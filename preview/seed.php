@@ -17,7 +17,11 @@ require(__DIR__ . '/config.php');
 require_once($CFG->libdir . '/clilib.php');
 require_once($CFG->dirroot . '/lib/completionlib.php');
 require_once($CFG->dirroot . '/lib/enrollib.php');
-require_once($CFG->dirroot . '/lib/modlib.php');
+require_once($CFG->dirroot . '/course/modlib.php');
+require_once($CFG->dirroot . '/user/lib.php');
+
+// Creating modules checks capabilities, so act as the admin.
+\core\session\manager::set_user(get_admin());
 
 // NOTE FOR STATIC ANALYSERS: everything below the bootstrap (create_course,
 // completion_info, enrol_get_plugin, is_enrolled, ...) is a real Moodle core
@@ -68,7 +72,9 @@ if (!$cinfo->is_enabled()) {
 
 // 2. Three page modules with manual completion tracking.
 $mods = [];
-$existing = $DB->get_records('course_modules', ['course' => $course->id]);
+// Pages only: Moodle adds an announcements forum by itself.
+$pagemodule = $DB->get_field('modules', 'id', ['name' => 'page']);
+$existing = $DB->get_records('course_modules', ['course' => $course->id, 'module' => $pagemodule]);
 foreach ($existing as $cm) {
     $mods[$cm->id] = $cm;
 }
@@ -77,10 +83,17 @@ for ($i = count($mods) + 1; $i <= 3; $i++) {
         'modulename' => 'page',
         'course'     => $course->id,
         'name'       => 'Demo Module ' . $i,
+        'section'    => 0,
+        'visible'    => 1,
+        'introeditor' => ['text' => '', 'format' => FORMAT_HTML, 'itemid' => 0],
+        'display'    => 5,
+        'printintro' => 0,
+        'printlastmodified' => 1,
+        'contentformat' => FORMAT_HTML,
         'content'    => '<p>Demo content for the Enrollocus preview.</p>',
         'completion' => COMPLETION_TRACKING_MANUAL,
     ];
-    $cmid = create_module($modinfo);
+    $cmid = create_module($modinfo)->coursemodule;
     $mods[$cmid] = get_coursemodule_from_id('page', $cmid, $course->id);
     mtrace('Created module: ' . $modinfo->name);
 }
@@ -107,14 +120,17 @@ for ($i = 1; $i <= 5; $i++) {
     $username = 'demostudent' . $i;
     $user = $DB->get_record('user', ['username' => $username]);
     if (!$user) {
-        $user = create_user((object) [
+        $userid = user_create_user((object) [
             'username'  => $username,
             'firstname' => 'Demo',
             'lastname'  => 'Student ' . $i,
             'email'     => $username . '@example.com',
-            'password'  => 'Demo1234!',
+            // On a public preview set DEMO_PASSWORD; the default is in a public repository.
+            'password'  => getenv('DEMO_PASSWORD') ?: 'Demo1234!',
             'confirmed' => 1,
+            'mnethostid' => $CFG->mnet_localhost_id,
         ]);
+        $user = $DB->get_record('user', ['id' => $userid]);
         mtrace('Created user: ' . $username);
     }
     $users[$i] = $user;
@@ -171,7 +187,8 @@ $activity = [
 ];
 foreach ($activity as $i => $spec) {
     [$lastaccess, $count] = $spec;
-    if ($lastaccess === null) {
+    if ($lastaccess === null || $DB->record_exists('local_enrollocus_activity', [
+            'userid' => $users[$i]->id, 'courseid' => $course->id, 'cmid' => $cmids[0], 'actiondate' => $today])) {
         continue;
     }
     $DB->insert_record('local_enrollocus_activity', (object) [
@@ -185,5 +202,5 @@ foreach ($activity as $i => $spec) {
 }
 mtrace('Planted activity rows (active + stale learners)');
 
-mtrace('Done. Dashboard: http://localhost:8000/local/enrollocus/dashboard.php?courseid=' . $course->id);
+mtrace('Done. Dashboard: ' . $CFG->wwwroot . '/local/enrollocus/dashboard.php?courseid=' . $course->id);
 mtrace('Then run:  php admin/cli/scheduled_task.php --execute="\\local_enrollocus\\task\\recompute_stats"');

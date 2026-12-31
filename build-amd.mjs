@@ -9,8 +9,9 @@
 // Usage: node build-amd.mjs
 import fs from 'fs';
 import path from 'path';
+import {fileURLToPath} from 'url';
 
-const pluginRoot = 'c:/Users/saviour.ukobong/Downloads/personal_projects/enrollocus';
+const pluginRoot = path.dirname(fileURLToPath(import.meta.url));
 const srcPath = path.join(pluginRoot, 'amd/src/dashboard.js');
 const buildDir = path.join(pluginRoot, 'amd/build');
 

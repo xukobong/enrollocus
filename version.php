@@ -6,7 +6,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_enrollocus';
-$plugin->version   = 2026123100;      // YYYYMMDDXX
+$plugin->version   = 2026123101;      // YYYYMMDDXX
 $plugin->requires  = 2022041900;      // Moodle 4.0+ (adjust to your floor, e.g. 4.1 LTS = 2022112800)
 $plugin->maturity  = MATURITY_BETA;
 $plugin->release   = '0.4.0';
