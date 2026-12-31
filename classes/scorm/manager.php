@@ -306,7 +306,10 @@ class manager {
         }
 
         if (isset($data['runtimeData']) && is_array($data['runtimeData'])) {
-            $track->cmidata = json_encode($data['runtimeData']);
+            $track->cmidata = json_encode([
+                'saveid' => clean_param($data['saveid'] ?? '', PARAM_ALPHANUM),
+                'cmi'    => $data['runtimeData']['cmi'] ?? $data['runtimeData'],
+            ]);
         }
         $track->timemodified = time();
         $DB->update_record('local_enrollocus_scorm_trk', $track);
@@ -385,6 +388,20 @@ class manager {
         $learner->timestarted = $learner->timestarted ?: $now;
         $learner->lastaccess = $now;
         $DB->update_record('local_enrollocus_scorm_user', $learner);
+    }
+
+    /**
+     * Id the player gave its last save, so it can tell whether that save has arrived.
+     *
+     * @param \stdClass $sco
+     * @param \stdClass $learner
+     * @return string
+     */
+    public static function get_saveid(\stdClass $sco, \stdClass $learner): string {
+        global $DB;
+        $cmidata = $DB->get_field('local_enrollocus_scorm_trk', 'cmidata',
+            ['learnerid' => $learner->id, 'scoid' => $sco->id]);
+        return $cmidata ? (json_decode($cmidata, true)['saveid'] ?? '') : '';
     }
 
     /**

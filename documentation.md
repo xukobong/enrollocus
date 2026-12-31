@@ -851,7 +851,7 @@ enrollocus/
 | 0.1.0 | 2026082300 | Initial dashboard: enrolment + completion snapshots, summary cards, per-course drill-down, first chart. |
 | 0.2.0 | 2026082300 | Activity rollups, daily stats task, exports, course selector. |
 | 0.3.0 | 2026082700 | Risk scores (0–100) per learner + averages, new-enrolments delta, completion-tracking flag, site-wide course table with sorting, chart layer rebuilt on Moodle core chart API, upgrade path from 0.2.x. |
-| 0.4.0 | 2026123101 | SCORM library: upload packages, enrol learners by personal link, track results. Fixed all exports, which failed on a missing class. |
+| 0.4.0 | 2026123102 | SCORM library: upload packages, enrol learners by personal link, track results. Fixed all exports, which failed on a missing class. |
 
 ---
 

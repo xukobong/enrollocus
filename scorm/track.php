@@ -29,7 +29,10 @@ if (!$sco) {
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     header('Cache-Control: no-store');
     $package = $DB->get_record('local_enrollocus_scorm', ['id' => $learner->packageid], '*', MUST_EXIST);
-    die(json_encode(manager::get_initial_cmi($package, $sco, $learner)));
+    die(json_encode([
+        'saveid' => manager::get_saveid($sco, $learner),
+        'cmi'    => manager::get_initial_cmi($package, $sco, $learner),
+    ]));
 }
 
 // SCORM allows 64 KB of suspend data; 1 MB leaves ample room for interactions.
