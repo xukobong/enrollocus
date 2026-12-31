@@ -7,7 +7,9 @@
 // Dashboard data belongs to a Moodle user in a course. SCORM learners have no
 // Moodle account; when one of their email addresses is also that of a Moodle
 // account, their SCORM records are treated as that user's, in the system
-// context. Everyone else is served by scorm/privacy.php.
+// context. If several accounts share the address, nobody can tell whose the
+// records are, so they are left alone. Those, and everyone without an account,
+// are served by scorm/privacy.php.
 
 namespace local_enrollocus\privacy;
 
@@ -37,8 +39,14 @@ class provider implements
         'local_enrollocus_activity'   => 'privacy:path:activity',
     ];
 
+    /** Selects Moodle accounts (u) that are the only confirmed one with their address. */
+    private const OWN_EMAIL = "u.email <> '' AND u.deleted = 0 AND u.confirmed = 1
+        AND NOT EXISTS (SELECT 1 FROM {user} o
+                         WHERE LOWER(o.email) = LOWER(u.email) AND o.id <> u.id
+                           AND o.deleted = 0 AND o.confirmed = 1)";
+
     /** Joins SCORM learners (l) to the Moodle account (u) with their address. */
-    private const SAME_EMAIL = "u.email <> '' AND LOWER(u.email) = l.email AND u.deleted = 0 AND u.confirmed = 1";
+    private const SAME_EMAIL = 'LOWER(u.email) = l.email AND ' . self::OWN_EMAIL;
 
     public static function get_metadata(collection $collection): collection {
         $tables = [
@@ -219,11 +227,12 @@ class provider implements
      * The address by which a Moodle user's SCORM records are found.
      *
      * @param int $userid
-     * @return string Lower case; empty if the account is deleted or its address was never confirmed.
+     * @return string Lower case; empty if the account is deleted, its address was
+     *                never confirmed, or another account shares it.
      */
     private static function get_email(int $userid): string {
         global $DB;
-        return \core_text::strtolower((string) $DB->get_field('user', 'email',
-            ['id' => $userid, 'deleted' => 0, 'confirmed' => 1]));
+        return \core_text::strtolower((string) $DB->get_field_sql(
+            'SELECT u.email FROM {user} u WHERE u.id = ? AND ' . self::OWN_EMAIL, [$userid]));
     }
 }
