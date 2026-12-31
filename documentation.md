@@ -44,6 +44,7 @@ dashboard stays fast on any site size.
 16. [Developer guide](#16-developer-guide)
 17. [Troubleshooting](#17-troubleshooting)
 18. [Version history](#18-version-history)
+19. [SCORM library](#19-scorm-library)
 
 ---
 
@@ -300,6 +301,7 @@ UI's live filter but always respect capability checks) — details in
 | `local/enrollocus:viewcohort` | System | *(none — grant manually)* | Reserved for cohort/company-scoped stakeholders |
 | `local/enrollocus:viewown` | Course | student | Reserved for a learner's own progress view |
 | `local/enrollocus:export` | Course | editingteacher, manager | Export buttons and `export.php` downloads |
+| `local/enrollocus:managescorm` | System | Manager | Upload SCORM packages, enrol learners, see their results |
 
 Permission model:
 
@@ -832,7 +834,49 @@ enrollocus/
 | 0.1.0 | 2026082300 | Initial dashboard: enrolment + completion snapshots, summary cards, per-course drill-down, first chart. |
 | 0.2.0 | 2026082300 | Activity rollups, daily stats task, exports, course selector. |
 | 0.3.0 | 2026082700 | Risk scores (0–100) per learner + averages, new-enrolments delta, completion-tracking flag, site-wide course table with sorting, chart layer rebuilt on Moodle core chart API, upgrade path from 0.2.x. |
+| 0.4.0 | 2026123100 | SCORM library: upload packages, enrol learners by personal link, track results. Fixed all exports, which failed on a missing class. |
 
-*Documentation for Enrollocus 0.3.0 — last updated with the 0.3.0 release.*
+---
 
+## 19. SCORM library
 
+Upload a SCORM package once, enrol learners on it, and see how they did.
+Learners do **not** need a Moodle account: each gets a personal link.
+
+### Using it
+1. Open **SCORM library** from the site-wide dashboard or Site administration.
+2. **Upload SCORM course**: a `.zip` with an `imsmanifest.xml` (SCORM 1.2 or 2004).
+3. On the course page, paste learners one per line as `name, email`. Copy each
+   learner's link, or tick the box to email it (sent by cron, so cron and
+   outgoing mail must be set up).
+4. Status, score, time spent and last access appear in the learner table.
+
+**Preview** opens the course without saving anything. **Turn off link** blocks a
+learner at once and keeps their results; **Remove** deletes both.
+
+### How it works
+| Piece | Role |
+|---|---|
+| `scorm/index.php`, `upload.php`, `view.php` | Manager pages, need `managescorm` |
+| `scorm/play.php` | Player: `?t=TOKEN` for learners, `?id=N` for preview |
+| `scorm/track.php` | Receives progress; the token is the credential |
+| `classes/scorm/manifest.php` | Reads `imsmanifest.xml` |
+| `classes/scorm/manager.php` | Packages, enrolment, tracking |
+| `thirdparty/scorm-again` | SCORM runtime API (MIT) |
+
+Tables: `local_enrollocus_scorm` (packages), `_scorm_sco` (launchable items),
+`_scorm_user` (learners and overall result), `_scorm_trk` (saved state per item).
+
+Results never go backwards: the best score is kept, and reviewing a finished
+course does not reopen it. A course is finished when every item is.
+
+### Limits to know about
+- **Only upload packages you trust.** They run their own JavaScript on the
+  Moodle domain, so a hostile one could act as a logged-in user who opens it.
+- **A link proves possession, not identity.** Anyone holding it is recorded as
+  that learner.
+- Every `managescorm` holder sees every package and learner.
+- SCORM 2004 sequencing rules are not applied; items open in any order.
+- Learner names and emails are not yet covered by a Moodle privacy provider.
+
+*Documentation for Enrollocus 0.4.0.*

@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<libraries>
+    <library>
+        <location>thirdparty/scorm-again</location>
+        <name>scorm-again</name>
+        <description>SCORM 1.2 and 2004 runtime API used by the SCORM player.</description>
+        <version>3.10.0</version>
+        <license>MIT</license>
+        <repository>https://github.com/jcputney/scorm-again</repository>
+    </library>
+</libraries>

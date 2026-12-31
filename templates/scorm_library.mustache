@@ -1,0 +1,37 @@
+{{!
+    @template local_enrollocus/scorm_library
+
+    Every SCORM package with its learner counts.
+}}
+<div class="local-enrollocus-scorm">
+    <p><a class="btn btn-primary" href="{{uploadurl}}">{{#str}}scorm_upload, local_enrollocus{{/str}}</a></p>
+    {{^haspackages}}<p>{{#str}}scorm_empty, local_enrollocus{{/str}}</p>{{/haspackages}}
+    {{#haspackages}}
+    <div class="table-responsive">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}}scorm_package, local_enrollocus{{/str}}</th>
+                    <th scope="col">{{#str}}scorm_version, local_enrollocus{{/str}}</th>
+                    <th scope="col">{{#str}}scorm_uploadedon, local_enrollocus{{/str}}</th>
+                    <th scope="col">{{#str}}scorm_learners, local_enrollocus{{/str}}</th>
+                    <th scope="col">{{#str}}summary_completed, local_enrollocus{{/str}}</th>
+                    <th scope="col"><span class="sr-only visually-hidden">{{#str}}scorm_preview, local_enrollocus{{/str}}</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#packages}}
+                <tr>
+                    <td><a href="{{url}}">{{name}}</a></td>
+                    <td>{{version}}</td>
+                    <td>{{uploaded}}</td>
+                    <td>{{learners}}</td>
+                    <td>{{completed}}</td>
+                    <td><a href="{{previewurl}}">{{#str}}scorm_preview, local_enrollocus{{/str}}</a></td>
+                </tr>
+                {{/packages}}
+            </tbody>
+        </table>
+    </div>
+    {{/haspackages}}
+</div>

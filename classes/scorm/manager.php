@@ -1,0 +1,437 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Enrollocus - SCORM library: packages, learners and tracking.
+
+namespace local_enrollocus\scorm;
+
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * All reads and writes behind the SCORM pages.
+ *
+ * Learners enrolled here are not Moodle users. Each gets a random token, and
+ * holding that token (their personal link) is what grants access.
+ */
+class manager {
+
+    /** File area holding the unzipped packages; itemid is the package id. */
+    const FILEAREA = 'scormcontent';
+
+    /**
+     * Unzip and register a package.
+     *
+     * @param \stored_file $zip
+     * @param string $name Display name; empty to use the title in the manifest.
+     * @return int Package id.
+     * @throws \moodle_exception When the zip is not a usable SCORM package.
+     */
+    public static function create_package(\stored_file $zip, string $name = ''): int {
+        global $DB, $USER;
+
+        $packer = get_file_packer('application/zip');
+        $files = $zip->list_files($packer);
+        if (!$files) {
+            throw new \moodle_exception('scorm_error_badzip', 'local_enrollocus');
+        }
+
+        // The manifest belongs at the root, but zipping the enclosing folder is
+        // a common mistake, so accept the shallowest one.
+        $manifestpath = null;
+        foreach ($files as $file) {
+            if (strtolower(basename($file->pathname)) === 'imsmanifest.xml'
+                    && ($manifestpath === null
+                        || substr_count($file->pathname, '/') < substr_count($manifestpath, '/'))) {
+                $manifestpath = $file->pathname;
+            }
+        }
+        if ($manifestpath === null) {
+            throw new \moodle_exception('scorm_error_nomanifest', 'local_enrollocus');
+        }
+        $root = dirname($manifestpath) === '.' ? '' : dirname($manifestpath) . '/';
+
+        $now = time();
+        $contextid = \context_system::instance()->id;
+        $packageid = $DB->insert_record('local_enrollocus_scorm', (object) [
+            'name'         => $name,
+            'scormversion' => '',
+            'createdby'    => $USER->id,
+            'timecreated'  => $now,
+            'timemodified' => $now,
+        ]);
+
+        try {
+            if (!$zip->extract_to_storage($packer, $contextid, 'local_enrollocus', self::FILEAREA, $packageid, '/')) {
+                throw new \moodle_exception('scorm_error_badzip', 'local_enrollocus');
+            }
+            $manifestfile = get_file_storage()->get_file($contextid, 'local_enrollocus', self::FILEAREA,
+                $packageid, '/' . $root, basename($manifestpath));
+            if (!$manifestfile) {
+                throw new \moodle_exception('scorm_error_nomanifest', 'local_enrollocus');
+            }
+            $manifest = new manifest($manifestfile->get_content());
+
+            foreach ($manifest->scos as $i => $sco) {
+                if (!preg_match('~^https?://~i', $sco->launch)) {
+                    $sco->launch = $root . $sco->launch;
+                }
+                $sco->packageid = $packageid;
+                $sco->sortorder = $i;
+                $DB->insert_record('local_enrollocus_scorm_sco', $sco);
+            }
+
+            if ($name === '') {
+                $name = $manifest->title !== '' ? $manifest->title : $zip->get_filename();
+            }
+            $DB->update_record('local_enrollocus_scorm', (object) [
+                'id'           => $packageid,
+                'name'         => \core_text::substr($name, 0, 255),
+                'scormversion' => $manifest->version,
+            ]);
+        } catch (\Throwable $e) {
+            self::delete_package($packageid);
+            throw $e;
+        }
+        return $packageid;
+    }
+
+    /**
+     * Delete a package with its files, learners and results.
+     *
+     * @param int $packageid
+     */
+    public static function delete_package(int $packageid): void {
+        global $DB;
+
+        $DB->delete_records_select('local_enrollocus_scorm_trk',
+            'learnerid IN (SELECT id FROM {local_enrollocus_scorm_user} WHERE packageid = ?)', [$packageid]);
+        $DB->delete_records('local_enrollocus_scorm_user', ['packageid' => $packageid]);
+        $DB->delete_records('local_enrollocus_scorm_sco', ['packageid' => $packageid]);
+        $DB->delete_records('local_enrollocus_scorm', ['id' => $packageid]);
+        get_file_storage()->delete_area_files(\context_system::instance()->id,
+            'local_enrollocus', self::FILEAREA, $packageid);
+    }
+
+    /**
+     * Split pasted text into learners: one per line, "Name, email" or just an email.
+     *
+     * @param string $text
+     * @return array [learners as ['name' =>, 'email' =>], lines that could not be read]
+     */
+    public static function parse_learners(string $text): array {
+        $learners = [];
+        $invalid = [];
+        foreach (preg_split('/\R/u', $text) as $line) {
+            $line = trim($line);
+            if ($line === '') {
+                continue;
+            }
+            // Comma, semicolon or tab, so a paste from a spreadsheet works too.
+            $parts = array_values(array_filter(array_map('trim', preg_split('/[,;\t]/', $line)), 'strlen'));
+            $email = $parts ? \core_text::strtolower(array_pop($parts)) : '';
+            if (!validate_email($email) || \core_text::strlen($email) > 100) {
+                $invalid[] = $line;
+                continue;
+            }
+            if (isset($learners[$email])) {
+                continue; // Listed twice: keep the first.
+            }
+            $name = clean_param(implode(' ', $parts), PARAM_TEXT);
+            $learners[$email] = [
+                'name'  => \core_text::substr($name !== '' ? $name : $email, 0, 255),
+                'email' => $email,
+            ];
+        }
+        return [array_values($learners), $invalid];
+    }
+
+    /**
+     * Enrol learners, skipping any already on the package.
+     *
+     * @param int $packageid
+     * @param array $learners From parse_learners().
+     * @param bool $sendemail Queue an email with each new learner's link.
+     * @return int Number newly enrolled.
+     */
+    public static function enrol(int $packageid, array $learners, bool $sendemail): int {
+        global $DB;
+
+        $added = 0;
+        foreach ($learners as $learner) {
+            if ($DB->record_exists('local_enrollocus_scorm_user',
+                    ['packageid' => $packageid, 'email' => $learner['email']])) {
+                continue;
+            }
+            $id = $DB->insert_record('local_enrollocus_scorm_user', (object) [
+                'packageid'   => $packageid,
+                'name'        => $learner['name'],
+                'email'       => $learner['email'],
+                'token'       => bin2hex(random_bytes(20)),
+                'active'      => 1,
+                'status'      => 'notstarted',
+                'totaltime'   => 0,
+                'timecreated' => time(),
+            ]);
+            if ($sendemail) {
+                self::queue_invite($id);
+            }
+            $added++;
+        }
+        return $added;
+    }
+
+    /**
+     * Email a learner their link on the next cron run.
+     *
+     * @param int $learnerid
+     */
+    public static function queue_invite(int $learnerid): void {
+        $task = new \local_enrollocus\task\send_scorm_invite();
+        $task->set_custom_data(['learnerid' => $learnerid]);
+        \core\task\manager::queue_adhoc_task($task, true);
+    }
+
+    /**
+     * Remove a learner and their results.
+     *
+     * @param int $learnerid
+     */
+    public static function remove_learner(int $learnerid): void {
+        global $DB;
+        $DB->delete_records('local_enrollocus_scorm_trk', ['learnerid' => $learnerid]);
+        $DB->delete_records('local_enrollocus_scorm_user', ['id' => $learnerid]);
+    }
+
+    /**
+     * The learner a link belongs to, or null if it is unknown or switched off.
+     *
+     * @param string $token
+     * @return \stdClass|null
+     */
+    public static function get_learner_by_token(string $token): ?\stdClass {
+        global $DB;
+        if ($token === '') {
+            return null;
+        }
+        return $DB->get_record('local_enrollocus_scorm_user', ['token' => $token, 'active' => 1]) ?: null;
+    }
+
+    /**
+     * A learner's personal link.
+     *
+     * @param \stdClass $learner
+     * @return \moodle_url
+     */
+    public static function get_link(\stdClass $learner): \moodle_url {
+        return new \moodle_url('/local/enrollocus/scorm/play.php', ['t' => $learner->token]);
+    }
+
+    /**
+     * URL of a SCO's launch page.
+     *
+     * The access key is part of the path, so the relative links inside the
+     * package carry it along.
+     *
+     * @param \stdClass $sco
+     * @param string $access A learner token, or 'preview' for managers.
+     * @return string
+     */
+    public static function get_launch_url(\stdClass $sco, string $access): string {
+        global $CFG;
+        if (preg_match('~^https?://~i', $sco->launch)) {
+            return $sco->launch;
+        }
+        return $CFG->wwwroot . '/pluginfile.php/' . \context_system::instance()->id . '/local_enrollocus/' .
+            self::FILEAREA . '/' . $access . '/' . $sco->packageid . '/' .
+            str_replace(' ', '%20', ltrim($sco->launch, '/'));
+    }
+
+    /**
+     * Note that a learner opened a SCO.
+     *
+     * @param \stdClass $learner
+     * @param \stdClass $sco
+     */
+    public static function record_launch(\stdClass $learner, \stdClass $sco): void {
+        global $DB;
+
+        $now = time();
+        if (!$DB->record_exists('local_enrollocus_scorm_trk', ['learnerid' => $learner->id, 'scoid' => $sco->id])) {
+            $DB->insert_record('local_enrollocus_scorm_trk', (object) [
+                'learnerid'    => $learner->id,
+                'scoid'        => $sco->id,
+                // Assets are plain pages that never report back: opening one completes it.
+                'completion'   => $sco->scormtype === 'asset' ? 'completed' : 'incomplete',
+                'success'      => 'unknown',
+                'totaltime'    => 0,
+                'timecreated'  => $now,
+                'timemodified' => $now,
+            ]);
+        }
+        self::update_learner($learner->id);
+    }
+
+    /**
+     * Save a commit sent by the player.
+     *
+     * Results never go backwards: reopening a finished course to review it
+     * must not turn a pass into "in progress". The best score is kept.
+     *
+     * @param \stdClass $learner
+     * @param \stdClass $sco
+     * @param array $data completionStatus, successStatus, totalTimeSeconds, score, runtimeData.
+     */
+    public static function save_track(\stdClass $learner, \stdClass $sco, array $data): void {
+        global $DB;
+
+        $track = $DB->get_record('local_enrollocus_scorm_trk',
+            ['learnerid' => $learner->id, 'scoid' => $sco->id], '*', MUST_EXIST);
+
+        $success = $data['successStatus'] ?? '';
+        if ($success === 'passed' || ($success === 'failed' && $track->success !== 'passed')) {
+            $track->success = $success;
+        }
+        if (($data['completionStatus'] ?? '') === 'completed') {
+            $track->completion = 'completed';
+        }
+
+        $score = self::extract_score($data['score'] ?? null);
+        if ($score !== null && ($track->score === null || $score > (float) $track->score)) {
+            $track->score = $score;
+        }
+
+        $seconds = $data['totalTimeSeconds'] ?? null;
+        if (is_numeric($seconds)) {
+            $track->totaltime = max((int) $track->totaltime, min((int) $seconds, 999999999));
+        }
+
+        if (isset($data['runtimeData']) && is_array($data['runtimeData'])) {
+            $track->cmidata = json_encode($data['runtimeData']);
+        }
+        $track->timemodified = time();
+        $DB->update_record('local_enrollocus_scorm_trk', $track);
+        self::update_learner($learner->id);
+    }
+
+    /**
+     * Score as a 0-100 percentage, or null when none was reported.
+     *
+     * @param mixed $score Array with scaled and/or raw, min, max.
+     * @return float|null
+     */
+    private static function extract_score($score): ?float {
+        if (!is_array($score)) {
+            return null;
+        }
+        $num = function(string $key) use ($score): ?float {
+            return isset($score[$key]) && is_numeric($score[$key]) ? (float) $score[$key] : null;
+        };
+        $raw = $num('raw');
+        if ($num('scaled') !== null) {
+            $value = $num('scaled') * 100;
+        } else if ($raw !== null) {
+            $min = $num('min') ?? 0.0;
+            $max = $num('max') ?? 100.0;
+            $value = $max > $min ? ($raw - $min) / ($max - $min) * 100 : $raw;
+        } else {
+            return null;
+        }
+        return round(max(0.0, min(100.0, $value)), 2);
+    }
+
+    /**
+     * Roll a learner's SCO results up onto their enrolment row.
+     *
+     * @param int $learnerid
+     */
+    private static function update_learner(int $learnerid): void {
+        global $DB;
+
+        $learner = $DB->get_record('local_enrollocus_scorm_user', ['id' => $learnerid], '*', MUST_EXIST);
+        $total = $DB->count_records('local_enrollocus_scorm_sco', ['packageid' => $learner->packageid]);
+        $tracks = $DB->get_records('local_enrollocus_scorm_trk', ['learnerid' => $learnerid]);
+
+        $finished = 0;
+        $failed = false;
+        $passed = false;
+        $time = 0;
+        $scores = [];
+        foreach ($tracks as $track) {
+            $failed = $failed || $track->success === 'failed';
+            $passed = $passed || $track->success === 'passed';
+            // Some packages report only pass or fail; either one means it was finished.
+            if ($track->completion === 'completed' || $track->success !== 'unknown') {
+                $finished++;
+            }
+            $time += (int) $track->totaltime;
+            if ($track->score !== null) {
+                $scores[] = (float) $track->score;
+            }
+        }
+
+        $now = time();
+        if ($finished < $total) {
+            $learner->status = 'incomplete';
+        } else if ($failed) {
+            $learner->status = 'failed';
+        } else {
+            $learner->status = $passed ? 'passed' : 'completed';
+        }
+        if (in_array($learner->status, ['completed', 'passed'], true) && !$learner->timecompleted) {
+            $learner->timecompleted = $now;
+        }
+        $learner->score = $scores ? round(array_sum($scores) / count($scores), 2) : null;
+        $learner->totaltime = $time;
+        $learner->timestarted = $learner->timestarted ?: $now;
+        $learner->lastaccess = $now;
+        $DB->update_record('local_enrollocus_scorm_user', $learner);
+    }
+
+    /**
+     * Saved CMI values to hand back to the content at launch.
+     *
+     * @param \stdClass $package
+     * @param \stdClass $sco
+     * @param \stdClass|null $learner Null in preview.
+     * @return array
+     */
+    public static function get_initial_cmi(\stdClass $package, \stdClass $sco, ?\stdClass $learner): array {
+        global $DB;
+
+        $track = $learner ? $DB->get_record('local_enrollocus_scorm_trk',
+            ['learnerid' => $learner->id, 'scoid' => $sco->id]) : null;
+        $saved = $track && $track->cmidata ? json_decode($track->cmidata, true) : [];
+        $cmi = $saved['cmi'] ?? $saved;
+        $seconds = $track ? (int) $track->totaltime : 0;
+        $id = $learner ? 'learner-' . $learner->id : 'preview';
+        $name = $learner ? $learner->name : get_string('scorm_preview', 'local_enrollocus');
+
+        if ($package->scormversion === '1.2') {
+            $core = $cmi['core'] ?? [];
+            unset($core['session_time'], $core['exit']);
+            $core['student_id'] = $id;
+            $core['student_name'] = $name;
+            $core['total_time'] = sprintf('%02d:%02d:%02d', intdiv($seconds, 3600), intdiv($seconds, 60) % 60, $seconds % 60);
+            $core['entry'] = $saved ? 'resume' : 'ab-initio';
+            $core['credit'] = 'credit';
+            $core['lesson_mode'] = 'normal';
+            $cmi['core'] = $core;
+            if ($sco->masteryscore !== null) {
+                $cmi['student_data'] = ['mastery_score' => (string) (float) $sco->masteryscore] + ($cmi['student_data'] ?? []);
+            }
+        } else {
+            unset($cmi['session_time'], $cmi['exit']);
+            $cmi['learner_id'] = $id;
+            $cmi['learner_name'] = $name;
+            $cmi['total_time'] = 'PT' . $seconds . 'S';
+            $cmi['entry'] = $saved ? 'resume' : 'ab-initio';
+            $cmi['credit'] = 'credit';
+            $cmi['mode'] = 'normal';
+            if ($sco->masteryscore !== null) {
+                $cmi['scaled_passing_score'] = (string) (float) $sco->masteryscore;
+            }
+        }
+        $cmi['launch_data'] = (string) $sco->launchdata;
+        return $cmi;
+    }
+}

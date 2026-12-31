@@ -66,5 +66,17 @@ function xmldb_local_enrollocus_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026082700, 'local', 'enrollocus');
     }
 
+    if ($oldversion < 2026123100) {
+        // 0.4.0 - SCORM library, learners and tracking.
+        $installxml = __DIR__ . '/install.xml';
+        foreach (['scorm', 'scorm_sco', 'scorm_user', 'scorm_trk'] as $name) {
+            if (!$dbman->table_exists('local_enrollocus_' . $name)) {
+                $dbman->install_one_table_from_xmldb_file($installxml, 'local_enrollocus_' . $name);
+            }
+        }
+
+        upgrade_plugin_savepoint(true, 2026123100, 'local', 'enrollocus');
+    }
+
     return true;
 }

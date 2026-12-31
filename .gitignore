@@ -1,6 +1,7 @@
 # Moodle plugin build artifacts
 amd/build/
 *.min.js
+!thirdparty/**/*.min.js
 
 # OS / editor junk
 .DS_Store

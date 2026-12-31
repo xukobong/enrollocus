@@ -59,6 +59,8 @@ class renderer extends \plugin_renderer_base {
             'hascourse'         => $hascourse,
             'coursename'        => $course ? $course->fullname : '',
             'canviewsitewide'   => has_capability('local/enrollocus:viewsitewide', \context_system::instance()),
+            'scormurl'          => !$hascourse && has_capability('local/enrollocus:managescorm', \context_system::instance())
+                ? (new \moodle_url('/local/enrollocus/scorm/index.php'))->out(false) : null,
             'sesskey'           => sesskey(),
             'atriskdays'        => $atriskdays,
             'trenddays'         => $this->get_trenddays(),

@@ -1,0 +1,117 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Enrollocus - one SCORM package: enrol learners, share links, see results.
+
+require_once(__DIR__ . '/../../../config.php');
+require_login(null, false);
+
+use local_enrollocus\scorm\manager;
+
+$id        = required_param('id', PARAM_INT);
+$action    = optional_param('action', '', PARAM_ALPHA);
+$learnerid = optional_param('learner', 0, PARAM_INT);
+$confirm   = optional_param('confirm', 0, PARAM_BOOL);
+$page      = optional_param('page', 0, PARAM_INT);
+$perpage   = 50;
+
+$context = context_system::instance();
+require_capability('local/enrollocus:managescorm', $context);
+
+$package = $DB->get_record('local_enrollocus_scorm', ['id' => $id], '*', MUST_EXIST);
+$libraryurl = new moodle_url('/local/enrollocus/scorm/index.php');
+$url = new moodle_url('/local/enrollocus/scorm/view.php', ['id' => $id]);
+
+$PAGE->set_url($url);
+$PAGE->set_context($context);
+$PAGE->set_pagelayout('report');
+$PAGE->set_title(format_string($package->name));
+$PAGE->set_heading(format_string($package->name));
+$PAGE->navbar->add(get_string('scorm_library', 'local_enrollocus'), $libraryurl);
+$PAGE->navbar->add(format_string($package->name));
+
+if ($action !== '') {
+    require_sesskey();
+    $learner = $learnerid
+        ? $DB->get_record('local_enrollocus_scorm_user', ['id' => $learnerid, 'packageid' => $id], '*', MUST_EXIST)
+        : null;
+
+    if (($action === 'remove' && $learner) || $action === 'delete') {
+        if (!$confirm) {
+            $question = $action === 'remove'
+                ? get_string('scorm_remove_confirm', 'local_enrollocus', s($learner->name))
+                : get_string('scorm_delete_confirm', 'local_enrollocus', s($package->name));
+            echo $OUTPUT->header();
+            echo $OUTPUT->confirm($question, new moodle_url($url, [
+                'action' => $action, 'learner' => $learnerid, 'confirm' => 1, 'sesskey' => sesskey(),
+            ]), $url);
+            echo $OUTPUT->footer();
+            die;
+        }
+        if ($action === 'delete') {
+            manager::delete_package($id);
+            redirect($libraryurl, get_string('scorm_deleted', 'local_enrollocus'));
+        }
+        manager::remove_learner($learner->id);
+    } else if ($action === 'toggle' && $learner) {
+        $DB->set_field('local_enrollocus_scorm_user', 'active', $learner->active ? 0 : 1, ['id' => $learner->id]);
+    } else if ($action === 'invite' && $learner && $learner->active) {
+        manager::queue_invite($learner->id);
+        redirect($url, get_string('scorm_invite_queued', 'local_enrollocus', s($learner->email)));
+    }
+    redirect($url);
+}
+
+$form = new \local_enrollocus\form\scorm_enrol($url);
+if ($data = $form->get_data()) {
+    [$learners, $invalid] = manager::parse_learners($data->learners);
+    $added = manager::enrol($id, $learners, !empty($data->sendemail));
+
+    $message = get_string('scorm_enrolled', 'local_enrollocus', $added);
+    if (count($learners) > $added) {
+        $message .= ' ' . get_string('scorm_enrolled_existing', 'local_enrollocus', count($learners) - $added);
+    }
+    if ($invalid) {
+        $message .= ' ' . get_string('scorm_enrolled_invalid', 'local_enrollocus', s(implode(' | ', $invalid)));
+    }
+    redirect($url, $message, null, $invalid
+        ? \core\output\notification::NOTIFY_WARNING : \core\output\notification::NOTIFY_SUCCESS);
+}
+
+$total = $DB->count_records('local_enrollocus_scorm_user', ['packageid' => $id]);
+$badges = [
+    'notstarted' => 'secondary', 'incomplete' => 'info', 'completed' => 'success', 'passed' => 'success', 'failed' => 'danger',
+];
+$rows = [];
+foreach ($DB->get_records('local_enrollocus_scorm_user', ['packageid' => $id], 'name ASC, id ASC', '*',
+        $page * $perpage, $perpage) as $learner) {
+    $rows[] = [
+        'id'         => $learner->id,
+        'name'       => $learner->name,
+        'email'      => $learner->email,
+        'link'       => manager::get_link($learner)->out(false),
+        'active'     => (bool) $learner->active,
+        'status'     => get_string('scorm_status_' . $learner->status, 'local_enrollocus'),
+        'badge'      => $badges[$learner->status],
+        'score'      => $learner->score === null ? '-' : format_float($learner->score, 0) . '%',
+        'time'       => $learner->totaltime ? format_time($learner->totaltime) : '-',
+        'lastaccess' => $learner->lastaccess ? userdate($learner->lastaccess, get_string('strftimedatetimeshort', 'langconfig')) : '-',
+        'invited'    => (bool) $learner->timeinvited,
+    ];
+}
+
+echo $OUTPUT->header();
+echo $OUTPUT->render_from_template('local_enrollocus/scorm_package', [
+    'id'          => $id,
+    'sesskey'     => sesskey(),
+    'actionurl'   => $url->out(false),
+    'libraryurl'  => $libraryurl->out(false),
+    'previewurl'  => (new moodle_url('/local/enrollocus/scorm/play.php', ['id' => $id]))->out(false),
+    'version'     => $package->scormversion,
+    'enrolform'   => $form->render(),
+    'haslearners' => $total > 0,
+    'total'       => $total,
+    'learners'    => $rows,
+    'pagingbar'   => $OUTPUT->paging_bar($total, $page, $perpage, $url),
+]);
+echo $OUTPUT->footer();

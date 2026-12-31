@@ -1,0 +1,68 @@
+{{!
+    @template local_enrollocus/scorm_package
+
+    One SCORM package: enrol form and the learners with links and results.
+}}
+<div class="local-enrollocus-scorm">
+    <div class="d-flex flex-wrap align-items-center mb-3" style="gap: .5rem">
+        <a class="btn btn-primary" href="{{previewurl}}">{{#str}}scorm_preview, local_enrollocus{{/str}}</a>
+        <a class="btn btn-secondary" href="{{libraryurl}}">{{#str}}scorm_library, local_enrollocus{{/str}}</a>
+        <form method="post" action="{{actionurl}}">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <button class="btn btn-link text-danger" name="action" value="delete">{{#str}}scorm_delete, local_enrollocus{{/str}}</button>
+        </form>
+        <span class="text-muted">SCORM {{version}}</span>
+    </div>
+
+    {{{enrolform}}}
+
+    <h3>{{#str}}scorm_learners, local_enrollocus{{/str}} ({{total}})</h3>
+    {{^haslearners}}<p>{{#str}}scorm_nolearners, local_enrollocus{{/str}}</p>{{/haslearners}}
+    {{#haslearners}}
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}}col_user, local_enrollocus{{/str}}</th>
+                    <th scope="col">{{#str}}col_status, local_enrollocus{{/str}}</th>
+                    <th scope="col">{{#str}}scorm_score, local_enrollocus{{/str}}</th>
+                    <th scope="col">{{#str}}scorm_time, local_enrollocus{{/str}}</th>
+                    <th scope="col">{{#str}}col_lastaccess, local_enrollocus{{/str}}</th>
+                    <th scope="col">{{#str}}scorm_link, local_enrollocus{{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#learners}}
+                <tr>
+                    <td>{{name}}<br><small class="text-muted">{{email}}</small></td>
+                    <td><span class="badge badge-{{badge}} bg-{{badge}}">{{status}}</span></td>
+                    <td>{{score}}</td>
+                    <td>{{time}}</td>
+                    <td>{{lastaccess}}</td>
+                    <td>
+                        {{#active}}
+                        <input class="form-control form-control-sm" type="text" readonly value="{{link}}" onfocus="this.select()"
+                            aria-label="{{#str}}scorm_link, local_enrollocus{{/str}}: {{name}}">
+                        {{/active}}
+                        {{^active}}<span class="text-muted">{{#str}}scorm_linkoff, local_enrollocus{{/str}}</span>{{/active}}
+                        <form method="post" action="{{actionurl}}">
+                            <input type="hidden" name="sesskey" value="{{sesskey}}">
+                            <input type="hidden" name="learner" value="{{id}}">
+                            {{#active}}
+                            <button class="btn btn-link btn-sm p-0 mr-2 me-2" name="action" value="invite">{{#invited}}{{#str}}scorm_reinvite, local_enrollocus{{/str}}{{/invited}}{{^invited}}{{#str}}scorm_invite, local_enrollocus{{/str}}{{/invited}}</button>
+                            <button class="btn btn-link btn-sm p-0 mr-2 me-2" name="action" value="toggle">{{#str}}scorm_turnoff, local_enrollocus{{/str}}</button>
+                            {{/active}}
+                            {{^active}}
+                            <button class="btn btn-link btn-sm p-0 mr-2 me-2" name="action" value="toggle">{{#str}}scorm_turnon, local_enrollocus{{/str}}</button>
+                            {{/active}}
+                            <button class="btn btn-link btn-sm p-0 text-danger" name="action" value="remove">{{#str}}remove, core{{/str}}</button>
+                        </form>
+                    </td>
+                </tr>
+                {{/learners}}
+            </tbody>
+        </table>
+    </div>
+    {{{pagingbar}}}
+    {{/haslearners}}
+</div>

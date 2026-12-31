@@ -168,6 +168,16 @@ local/enrollocus/
 - Role-scoped dashboards: admin (site-wide), teacher (own courses), stakeholder (cohort), learner (own progress)
 - Cohort/company-scoped views (`local/enrollocus:viewcohort`)
 
+### SCORM library (second core feature)
+- [x] Upload SCORM 1.2 / 2004 packages, preview them
+- [x] Enrol learners without Moodle accounts, by personal link or email
+- [x] Per-learner status, score, time and last access
+- [ ] Result totals per package, export of SCORM results
+- [ ] Replace a package with a new version; link expiry
+- [ ] Open share links where learners enter their own name and email
+- [ ] Privacy provider; serve content from a separate domain
+- [ ] Results from Moodle's own SCORM activities alongside
+
 ### Phase 4 — Reporting & communications
 - Scheduled digest emails (daily/weekly summaries to managers)
 - Chart.js visualizations: completion trend over time, enrolment funnel, cohort comparison

@@ -4,7 +4,7 @@
 // Enrollocus - report export.
 //
 // Downloads enrolments / completions / summary data as csv, excel, json, html
-// or ods using Moodle's core dataformat writer. Guarded by sesskey + the
+// or ods using Moodle's core dataformat API. Guarded by sesskey + the
 // local/enrollocus:export capability (course context for drill-downs, system
 // context for the site-wide summary - admins only).
 
@@ -65,7 +65,7 @@ $filename = 'enrollocus-' . $scope;
 
 if ($what === 'summary') {
     // Site-wide or single course summary row(s) from today's precomputed stats.
-    $columns = [
+        $columns = [
         'course'    => $S['course'],
         'enrolled'  => $S['enrolled'],
         'completed' => $S['completed'],
@@ -101,76 +101,74 @@ if ($what === 'summary') {
             'comptrack' => $comptrack,
         ];
     }
+} else if ($courseid > 0 && ($what === 'enrolments' || $what === 'completions')) {
+    $usercols = 'u.id, u.firstname, u.lastname, u.firstnamephonetic, u.lastnamephonetic, u.middlename, u.alternatename';
+    if ($what === 'enrolments') {
+        $columns = [
+            'user'        => $S['user'],
+            'enrolmethod' => $S['enrolmethod'],
+            'enrolledon'  => $S['enrolledon'],
+            'status'      => $S['status'],
+            'lastaccess'  => $S['lastaccess'],
+            'risk'        => $S['risk'],
+            'percent'     => $S['percent'],
+        ];
 
-    if ($what === 'enrolments' || $what === 'completions') {
-        $usercols = 'u.id, u.firstname, u.lastname, u.firstnamephonetic, u.lastnamephonetic, u.middlename, u.alternatename';
-        if ($what === 'enrolments') {
-$columns = [
-                'user'        => $S['user'],
-                'enrolmethod' => $S['enrolmethod'],
-                'enrolledon'  => $S['enrolledon'],
-                'status'      => $S['status'],
-                'lastaccess'  => $S['lastaccess'],
-                'risk'        => $S['risk'],
-                'percent'     => $S['percent'],
+        $sql = "SELECT e.userid, e.enrolmethod, e.timeenrolled, e.status,
+                       c.percentcomplete, c.riskscore, a.lastaccess, {$usercols}
+                  FROM {local_enrollocus_enrol} e
+                  JOIN {user} u ON u.id = e.userid AND u.deleted = 0
+             LEFT JOIN {local_enrollocus_completion} c ON c.userid = e.userid AND c.courseid = e.courseid
+             LEFT JOIN (SELECT userid, MAX(lastaccess) AS lastaccess
+                          FROM {local_enrollocus_activity} WHERE courseid = :cid
+                      GROUP BY userid) a ON a.userid = e.userid
+                 WHERE e.courseid = :cid2
+              ORDER BY u.lastname ASC, u.firstname ASC";
+        $outrows = [];
+        foreach ($DB->get_records_sql($sql, ['cid' => $courseid, 'cid2' => $courseid]) as $r) {
+            $outrows[] = (object) [
+                'user'        => fullname($r),
+                'enrolmethod' => $r->enrolmethod,
+                'enrolledon'  => userdate($r->timeenrolled),
+                'status'      => $r->status,
+                'lastaccess'  => $r->lastaccess ? userdate($r->lastaccess) : '',
+                'risk'        => (float) ($r->riskscore ?? 0),
+                'percent'     => (float) ($r->percentcomplete ?? 0) . '%',
             ];
+        }
+    } else if ($what === 'completions') {
+        $columns = [
+            'user'        => $S['user'],
+            'percent'     => $S['percent'],
+            'completedon' => $S['completedon'],
+            'activities'  => $S['activities'],
+            'lastaccess'  => $S['lastaccess'],
+            'risk'        => $S['risk'],
+        ];
 
-            $sql = "SELECT e.userid, e.enrolmethod, e.timeenrolled, e.status,
-                           c.percentcomplete, c.riskscore, a.lastaccess, {$usercols}
-                      FROM {local_enrollocus_enrol} e
-                      JOIN {user} u ON u.id = e.userid AND u.deleted = 0
-                 LEFT JOIN {local_enrollocus_completion} c ON c.userid = e.userid AND c.courseid = e.courseid
-                 LEFT JOIN (SELECT userid, MAX(lastaccess) AS lastaccess
-                              FROM {local_enrollocus_activity} WHERE courseid = :cid
-                          GROUP BY userid) a ON a.userid = e.userid
-                     WHERE e.courseid = :cid2
-                  ORDER BY u.lastname ASC, u.firstname ASC";
-            $outrows = [];
-            foreach ($DB->get_records_sql($sql, ['cid' => $courseid, 'cid2' => $courseid]) as $r) {
-                $outrows[] = (object) [
-                    'user'        => fullname($r),
-                    'enrolmethod' => $r->enrolmethod,
-                    'enrolledon'  => userdate($r->timeenrolled),
-                    'status'      => $r->status,
-                    'lastaccess'  => $r->lastaccess ? userdate($r->lastaccess) : '',
-                    'risk'        => (float) ($r->riskscore ?? 0),
-                    'percent'     => (float) ($r->percentcomplete ?? 0) . '%',
-                ];
-            }
-        } else if ($what === 'completions') {
-$columns = [
-                'user'        => $S['user'],
-                'percent'     => $S['percent'],
-                'completedon' => $S['completedon'],
-                'activities'  => $S['activities'],
-                'lastaccess'  => $S['lastaccess'],
-                'risk'        => $S['risk'],
+        $sql = "SELECT c.userid, c.percentcomplete, c.timecompleted, c.activitiesdone,
+                       c.activitiestotal, c.riskscore, a.lastaccess, {$usercols}
+                  FROM {local_enrollocus_completion} c
+                  JOIN {user} u ON u.id = c.userid AND u.deleted = 0
+             LEFT JOIN (SELECT userid, MAX(lastaccess) AS lastaccess
+                          FROM {local_enrollocus_activity} WHERE courseid = :cid
+                      GROUP BY userid) a ON a.userid = c.userid
+                 WHERE c.courseid = :cid2
+              ORDER BY u.lastname ASC, u.firstname ASC";
+        $outrows = [];
+        foreach ($DB->get_records_sql($sql, ['cid' => $courseid, 'cid2' => $courseid]) as $r) {
+            $outrows[] = (object) [
+                'user'        => fullname($r),
+                'percent'     => (float) $r->percentcomplete . '%',
+                'completedon' => $r->timecompleted ? userdate($r->timecompleted) : '',
+                'activities'  => (int) $r->activitiesdone . ' / ' . (int) $r->activitiestotal,
+                'lastaccess'  => $r->lastaccess ? userdate($r->lastaccess) : '',
+                'risk'        => (float) ($r->riskscore ?? 0),
             ];
-
-            $sql = "SELECT c.userid, c.percentcomplete, c.timecompleted, c.activitiesdone,
-                           c.activitiestotal, c.riskscore, a.lastaccess, {$usercols}
-                      FROM {local_enrollocus_completion} c
-                      JOIN {user} u ON u.id = c.userid AND u.deleted = 0
-                 LEFT JOIN (SELECT userid, MAX(lastaccess) AS lastaccess
-                              FROM {local_enrollocus_activity} WHERE courseid = :cid
-                          GROUP BY userid) a ON a.userid = c.userid
-                     WHERE c.courseid = :cid2
-                  ORDER BY u.lastname ASC, u.firstname ASC";
-            $outrows = [];
-            foreach ($DB->get_records_sql($sql, ['cid' => $courseid, 'cid2' => $courseid]) as $r) {
-                $outrows[] = (object) [
-                    'user'        => fullname($r),
-                    'percent'     => (float) $r->percentcomplete . '%',
-                    'completedon' => $r->timecompleted ? userdate($r->timecompleted) : '',
-                    'activities'  => (int) $r->activitiesdone . ' / ' . (int) $r->activitiestotal,
-                    'lastaccess'  => $r->lastaccess ? userdate($r->lastaccess) : '',
-                    'risk'        => (float) ($r->riskscore ?? 0),
-                ];
-            }
-        } else {
-            throw new moodle_exception('invalidexport', 'local_enrollocus');
         }
     }
+} else {
+    throw new moodle_exception('invalidexport', 'local_enrollocus');
 }
 
-\core\dataformat\writer::download_as_dataformat($filename, $format, $columns, $outrows);
+\core\dataformat::download_data($filename, $format, $columns, $outrows);
