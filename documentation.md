@@ -903,6 +903,10 @@ that the request really comes from that address before sending anything.
 
 - If a confirmed Moodle account has the same email address, Moodle's own export
   and deletion include the SCORM records too.
+- If several confirmed accounts share that address, Moodle's requests leave the
+  SCORM records out, because they could belong to any of them. Handle them on
+  the page above, before the account is deleted: once a single account is left,
+  the remaining records count as that person's.
 - Personal links are never part of an export: they give access to the course.
 - Deleting a Moodle account by hand does not delete SCORM records; a Moodle
   deletion *request*, or the page above, does.
